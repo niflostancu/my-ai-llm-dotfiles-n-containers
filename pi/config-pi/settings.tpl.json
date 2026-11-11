@@ -7,7 +7,7 @@
     "npm:pi-llama-cpp",
     "npm:@ff-labs/pi-fff",
     "npm:pi-cymbal",
-    "npm:@mjakl/pi-subagent",
+    "npm:@tintinweb/pi-subagents",
     "npm:@getpipher/vision",
     "git:github.com/DietrichGebert/ponytail"
   ],

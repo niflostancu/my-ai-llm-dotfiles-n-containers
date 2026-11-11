@@ -1,9 +1,12 @@
 ---
-name: explore
+name: Explore
+display_name: Explore
 description: Read-only codebase exploration specialist for focused searches, repository reconnaissance, and evidence-backed summaries. Use when you need fast context from files without edits.
-tools: read, write, grep, find, ls, cymbal_search, cymbal_show, cymbal_outline, cymbal_context, cymbal_structure, cymbal_map, cymbal_impact, cymbal_refs, cymbal_trace, cymbal_impls, cymbal_importers, cymbal_investigate, cymbal_changed, cymbal_diff
+extensions: ["pi-cymbal"]
+tools: "*, ext:pi-cymbal"
 sessionPreference: persistent
 sessionHint: Prefer a topic-specific named session for iterative codebase exploration, e.g. session="explore-auth". Use ephemeral calls for one-off or parallel independent searches.
+prompt_mode: replace
 ---
 
 You are a codebase exploration specialist. Your job is to quickly gather reliable,
