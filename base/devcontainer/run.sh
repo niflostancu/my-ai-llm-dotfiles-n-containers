@@ -6,7 +6,8 @@
 # If the current project ships .devcontainer/devcontainer.json, build that image
 # with the shared agent feature injected (harness CLI + MCP addons) and point the
 # run at it. Uses WORKDIR/NAME from agent_run(); sets agent_image and appends the
-# devcontainer's runArgs/mounts to DOCKER_ARGS. AGENT_DEVCONTAINER=0 opts out.
+# devcontainer's runArgs/mounts to DOCKER_ARGS (remoteUser becomes AGENT_USER).
+# AGENT_DEVCONTAINER=0 opts out.
 #
 # Adding a harness: create <harness>/devcontainer/harness.sh defining
 # install_harness(), then call dc_agent_setup <harness> "$agent_image" from its
@@ -146,6 +147,14 @@ dc_agent_setup() {
 
 	# inject runArgs/mounts from devcontainer.json
 	dc_run_args "$dc_json" "$WORKDIR"
+
+	# honor the project's remoteUser: the entrypoint gosu's to AGENT_USER
+	local dc_clean remote_user
+	dc_clean=$(sed '/^[[:space:]]*\/\//d' "$dc_json")
+	remote_user=$(jq -r '.remoteUser // empty' <<<"$dc_clean")
+	if [[ -n "$remote_user" ]]; then
+		DOCKER_ARGS+=(-e "AGENT_USER=$(dc_expand "$remote_user" "$dc_clean" "$WORKDIR")")
+	fi
 
 	agent_image=$image
 }

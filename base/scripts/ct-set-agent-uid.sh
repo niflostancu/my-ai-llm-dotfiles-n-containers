@@ -3,7 +3,7 @@ set -e
 
 # AGENT_USER — the user the entrypoint should gosu to.
 # Sourced by entrypoint-base.sh.
-AGENT_USER=agent
+AGENT_USER=${AGENT_USER:-agent}
 
 if [ -n "$AGENT_UID" ]; then
 	AGENT_GID=${AGENT_GID:-"$AGENT_UID"}

@@ -111,5 +111,8 @@ agent_run() {
 		-o "com.docker.network.bridge.name"="$AGENT_BRIDGE" \
 		"$AGENT_NET" &>/dev/null || true
 
+	if [[ "${DEBUG:-0}" -gt 0 ]]; then
+		echo docker run "${DOCKER_ARGS[@]}" "$agent_image" "${cmd_args[@]}"
+	fi
 	exec docker run "${DOCKER_ARGS[@]}" "$agent_image" "${cmd_args[@]}"
 }
