@@ -33,6 +33,16 @@ if [ -n "$AGENT_UID" ]; then
 	find /home/agent -xdev -exec chown "${AGENT_UID}:${AGENT_GID}" '{}' '+'
 fi
 
+# the requested user must exist here (a devcontainer's remoteUser may not match
+# the image the harness runs); otherwise gosu would abort the container
+existing=$(getent passwd "$AGENT_USER" | cut -d: -f1)
+if [ -z "$existing" ]; then
+	if [ -n "$DEBUG" ]; then
+		echo "No user '$AGENT_USER' in this image, falling back to agent" >&2
+	fi
+	AGENT_USER=agent
+fi
+
 export AGENT_USER
 
 # optional sudo rights for the agent user (usually set by docker)

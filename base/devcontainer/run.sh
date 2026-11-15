@@ -137,7 +137,9 @@ dc_agent_setup() {
 	# image metadata (it only lands in the devcontainer.metadata label), so invoke
 	# the agent entrypoint explicitly (required to set UIDs + su to 'agent'), and
 	# forward the project's own entrypoint for chain-calling
-	DOCKER_ARGS+=(--entrypoint /usr/local/bin/agent-entrypoint.sh)
+	# always enter as root: the entrypoint fixes UIDs, then gosu's to AGENT_USER
+	# (the image's own USER, e.g. a remoteUser, would not be able to do that)
+	DOCKER_ARGS+=(--entrypoint /usr/local/bin/agent-entrypoint.sh --user root)
 	local orig_ep
 	orig_ep=$(docker image inspect --format '{{json .Config.Entrypoint}}' \
 		"$image" 2>/dev/null) || orig_ep=""
