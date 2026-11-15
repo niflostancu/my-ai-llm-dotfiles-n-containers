@@ -155,7 +155,8 @@ dc_agent_setup() {
 	dc_clean=$(sed '/^[[:space:]]*\/\//d' "$dc_json")
 	remote_user=$(jq -r '.remoteUser // empty' <<<"$dc_clean")
 	if [[ -n "$remote_user" ]]; then
-		DOCKER_ARGS+=(-e "AGENT_USER=$(dc_expand "$remote_user" "$dc_clean" "$WORKDIR")")
+		DOCKER_USERNAME="$(dc_expand "$remote_user" "$dc_clean" "$WORKDIR")"
+		DOCKER_ARGS+=(-e "AGENT_USER=$DOCKER_USERNAME")
 	fi
 
 	agent_image=$image
