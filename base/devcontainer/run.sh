@@ -110,6 +110,18 @@ dc_build_image() {
 	# (yep, strip JSONC comments from devcontainer.json, if any)
 	dc_json=$(sed '/^[[:space:]]*\/\//d' "$workdir/.devcontainer/devcontainer.json")
 
+	# invalidate the build's layer cache when the base image changed by storing
+	# the digest into a file on the root of the devcontainer merged project
+	local base_img base_df base_id=""
+	base_img=$(jq -r '.image // empty' <<<"$dc_json")
+	base_df=$(jq -r '.build.dockerfile // empty' <<<"$dc_json")
+	if [[ -n "$base_img" ]]; then
+		base_id=$(docker image inspect --format '{{.Id}}' "$base_img" 2>/dev/null) || true
+	elif [[ -n "$base_df" ]]; then
+		base_id=$(sha256sum "$workdir/${base_df#./}" 2>/dev/null | cut -d' ' -f1) || true
+	fi
+	printf '%s\n' "$base_id" >"$feat/BASE_IMAGE_ID"
+
 	# merge project config + agent feature into the staging dir
 	jq --arg variant "$variant" \
 		'.features = ((.features // {}) + {"./agent": {variant: $variant}})' \
