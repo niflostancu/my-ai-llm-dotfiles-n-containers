@@ -1,6 +1,6 @@
 # Top-level makefile for personal AI/LLM tooling
 
-.PHONY: docker_all docker_base docker_goose docker_pi install_all
+.PHONY: docker_all docker_base docker_goose docker_pi docker_llamacpp install_all
 
 docker_all: docker_base docker_goose docker_pi
 
@@ -18,6 +18,7 @@ docker_pi:
 
 install_all:
 	$(MAKE) -C goose install
+	$(MAKE) -C pi install
 
 # ---- lint --------------------------------------------------------------
 # see scripts/lint.sh (needs shellcheck, jq, python3-yaml)
