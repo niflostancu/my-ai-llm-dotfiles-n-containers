@@ -1,6 +1,6 @@
 #!/bin/bash
 # Shared base deps installer for AI agent containers (Debian-based, root).
-# Used by base/Dockerfile.base (full) and the pi devcontainer feature (minimal).
+# Used by base/Dockerfile.base (full) and the shared devcontainer feature (minimal).
 #   usage: install-base.sh [full|minimal]
 #   env:   INSTALL_GO=1 -> install golang toolchain
 set -euo pipefail
@@ -23,15 +23,17 @@ MINIMAL_PACKAGES=(
 	# build tools required for cgo / treesitter-based tools
 	build-essential make
 	# Linux CLI tools (used as agent tools)
-	procps lsof sysstat moreutils expect tree file locales ripgrep fd-find 
+	procps lsof sysstat moreutils expect tree file locales ripgrep fd-find
 	bat jq zip unzip p7zip lzma xz-utils binwalk
+	# required for linters / agents using shell executors
+	python3 shellcheck python3-yaml
 )
 FULL_PACKAGES=(
 	"${MINIMAL_PACKAGES[@]}"
 	# Common networking utils
 	iputils-ping iproute2 netcat-openbsd gnupg build-essential make cmake
 	# some more development tools
-	python3 python3-pip libssl3 htop less vim-nox neovim openssh-client man-db
+	python3-pip libssl3 htop less vim-nox neovim openssh-client man-db
 )
  
 export DEBIAN_FRONTEND=noninteractive

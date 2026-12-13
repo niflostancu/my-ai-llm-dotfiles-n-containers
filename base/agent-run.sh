@@ -50,6 +50,7 @@ Environment:
   AGENT_MEMORY       Docker memory limit (default: $AGENT_MEMORY)
   AGENT_CPUS         Docker CPU limit (default: $AGENT_CPUS)
   AGENT_DEVCONTAINER Build image from .devcontainer if present (default: 1)
+  DEBUG             1 = print the docker run line + forward it into the container
 EOF
 	if ((${#agent_usage[@]})); then printf '%s\n' "${agent_usage[@]}"; fi
 }
@@ -97,6 +98,8 @@ agent_run() {
 		--workdir "$WORKDIR"
 		-e "AGENT_UID=$(id -u)" -e "AGENT_GID=$(id -g)" -e "SUDO=$SUDO"
 	)
+	# forward DEBUG so the entrypoint / UID scripts log what they are doing
+	if [[ "${DEBUG:-0}" -gt 0 ]]; then DOCKER_ARGS+=(-e "DEBUG=$DEBUG"); fi
 	for e in "${agent_env[@]}"; do DOCKER_ARGS+=(-e "$e"); done
 	if [ -t 0 ]; then DOCKER_ARGS+=(-t); fi
 	if [[ -f "$DOCKER_ENV" ]]; then DOCKER_ARGS+=(--env-file "$DOCKER_ENV"); fi
