@@ -7,11 +7,11 @@ docker_goose-image-name = ai-ag-goose
 docker_goose-dockerfile = Dockerfile
 docker_goose-buildx-args = \
 	--build-arg "BASE_IMAGE=$(IMAGE_PREFIX)ai-ag-base" \
-	--build-arg "GOOSE_BRANCH=v1.45.0" \
-	--build-context mcp-addons=../mcp-servers/
-# note: GOOSE_BRANCH above must match GOOSE_VERSION in devcontainer/harness.sh
+	--build-context mcp-addons=../mcp-servers/ \
+	--build-context agent-base=../base/
+# note: the goose version is pinned once, in devcontainer/harness.sh
 
--include config.local.mk
+-include ../config.local.mk
 include ../base/_docker_lib.mk
 
 .PHONY: all install

@@ -2,7 +2,8 @@
 # Goose harness installer for the shared agent devcontainer feature.
 # Sourced by base/devcontainer/feature/install.sh (root, build time).
 # Installs the official prebuilt CLI: only glibc/libstdc++ are needed at runtime.
-# Keep GOOSE_VERSION in sync with GOOSE_BRANCH in goose/Makefile.
+# This is the single version pin: the goose image (Dockerfile) and devcontainer
+# builds both run install_harness().
 
 GOOSE_VERSION=${GOOSE_VERSION:-v1.45.0}
 
