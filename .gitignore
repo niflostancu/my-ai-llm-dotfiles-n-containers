@@ -3,6 +3,9 @@
 *.local.*
 _experiments/
 
+# Runtime pi settings (merged from config-*/settings.tpl.json by `make install`)
+pi/config-*/settings.json
+
 # Build artifacts
 build/
 dist/

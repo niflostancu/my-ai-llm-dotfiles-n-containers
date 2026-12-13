@@ -11,7 +11,7 @@ source "$SCRIPT_DIR/../base/agent-run.sh"
 # shellcheck source=../base/devcontainer/run.sh
 source "$SCRIPT_DIR/../base/devcontainer/run.sh"
 
-# variant (pi / little / omp), possibly preselected in pi-agent-default.env
+# variant (pi / omp), possibly preselected in pi-agent-default.env
 PI_CFG=${PI_CFG:-"pi"}
 PI_AGENT_DEF_ENV="$HOME/.config/pi-agent-default.env"
 [[ ! -f "$PI_AGENT_DEF_ENV" ]] || source "$PI_AGENT_DEF_ENV"
@@ -27,11 +27,10 @@ agent_volumes=(
 	"${PI_AGENT_SHARE:-"$HOME/.local/share/${PI_AGENT_DIR}"}"
 )
 agent_usage=(
-	"  PI_CFG             Config variant: pi / little / omp (default: pi)"
+	"  PI_CFG             Config variant: pi / omp (default: pi)"
 	"  DOCKER_PI_IMAGE    Docker image to run (default: $agent_image)"
 )
 case "$PI_CFG" in
-little) agent_cmd=(little-coder) ;;
 omp) agent_cmd=(omp) ;;
 *) agent_cmd=(pi) ;;
 esac

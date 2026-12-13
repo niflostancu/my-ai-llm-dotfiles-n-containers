@@ -5,6 +5,6 @@
 
 # llama.cpp target (TODO)
 
-# Pi agent configuration (pi / little / omp)
-#PI_CFG=little
+# Pi agent configuration (pi / omp)
+#PI_CFG=omp
 
