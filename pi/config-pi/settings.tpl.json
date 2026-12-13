@@ -9,6 +9,7 @@
     "npm:pi-cymbal",
     "npm:pi-move-session",
     "npm:pi-md-export",
+    "npm:pi-tool-display",
     "npm:@tintinweb/pi-subagents",
     "npm:@getpipher/vision",
     "git:github.com/DietrichGebert/ponytail"
