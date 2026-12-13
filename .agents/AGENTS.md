@@ -1,0 +1,207 @@
+# Agent notes: containerized AI/LLM stack
+
+Personal, containerized AI coding stack. Three independent layers that meet at one
+Docker network:
+
+1. **base** — Debian base image + shared devcontainer feature + agent runner.
+2. **harnesses** — per-CLI containers/wrappers (`pi`, `goose`), each with configs,
+   a Dockerfile and a devcontainer installer.
+3. **MCP services / addons** — either long-running compose services (searxng,
+   scrapling) or CLI tools baked into the images (cymbal/code-indexing).
+4. **llama.cpp** — local OpenAI-compatible model server (`host.docker.internal:11444`).
+
+```
+host                          docker
+────────────────────────────────────────────────────────────────────
+make docker_* ──> image personal/ai-ag-<harness>       [base layer]
+                        │
+pi-agent.sh ──> agent_run ──> docker run ──┐
+goose-agent.sh ────────────────────────────┤
+                                           ├─ network ai-agents-net (d-ai-net)
+compose.mcp.yml ── searxng/mcp-scrapling ──┤
+compose.aio.yml  ── llama-server ──────────┘
+```
+
+Everything is **Debian-based**, **root-at-build / `agent`-at-runtime**, and
+**local images only** (nothing is published).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `base/Dockerfile.base` | base image `personal/ai-ag-base` (calls `install-base.sh full`) |
+| `base/scripts/install-base.sh` | shared apt/toolchain install (`full` \| `minimal`) |
+| `base/scripts/entrypoint-base.sh` | runtime entrypoint: UID fixup, gosu, optional chain |
+| `base/scripts/ct-set-agent-uid.sh` | maps `AGENT_UID`/`AGENT_GID`/`AGENT_USER`, optional sudo |
+| `base/agent-run.sh` | shared `docker run` driver sourced by every wrapper |
+| `base/docker-helpers.sh` | volume mapping, project-name derivation, `DOCKER_USERNAME` |
+| `base/devcontainer/run.sh` | `dc_agent_setup`: build a project's `.devcontainer` with the feature |
+| `base/devcontainer/feature/` | the actual devcontainer feature (install.sh + metadata) |
+| `base/_docker_lib.mk` | `add_docker_target` / buildx macros used by every Makefile |
+| `pi/` | pi harness: Dockerfile, Makefile, `pi-agent.sh`, `devcontainer/harness.sh`, `config-*` |
+| `goose/` | goose harness: same shape, single variant |
+| `mcp-servers/` | addons (`*/install.sh`) and services (`*/compose.yml`) |
+| `llama.cpp/` | server images (vulkan/rocm/cuda) + compose + model presets |
+| `scripts/lint.sh` | shellcheck + YAML/JSON syntax (`make lint`) |
+| `_experiments/` | git-ignored scratch, never linted, not part of the stack |
+
+## Invariants
+
+- **Image names**: `personal/ai-ag-base`, `personal/ai-ag-pi`, `-pi-omp`,
+  `personal/ai-ag-goose`, `personal/llama.cpp-<gpu>`.
+  `personal/` comes from `IMAGE_PREFIX` (default in `_docker_lib.mk`, overridable
+  in `config.local.mk`).
+- **Network**: `ai-agents-net`, bridge name `d-ai-net`. Wrappers create it; every
+  compose file that must be reachable by agents declares the same network block
+  (`name: ai-agents-net`). Services are reached by **container name**
+  (`http://ai-searxng-mcp:8080/mcp`), never via the host.
+- **Host reachability**: `--add-host=host.docker.internal:host-gateway` is added
+  by `agent_run`; the llama server binds `0.0.0.0` inside its container.
+- **Two config layers per harness**: image (tools/CLIs) and `~/.config/<dir>`
+  (bind-mounted, edited on the host). Never bake user config into images.
+- **Workdir is mounted 1:1** (`host:/abs/same/path`) so paths in prompts/tools
+  stay valid; agent homes additionally map `$HOME/.config/...` → `/home/<user>/...`.
+- **Local overrides** go in `config.local.mk` (git-ignored via `*.local.*`), not
+  in tracked Makefiles. `config.sample.mk` documents the knobs.
+- **Secrets** in `.env` files (git-ignored): `$agent_home/.env` for wrappers
+  (`~/.config/pi-agent/.env`), per-service `.env` for compose.
+- **Shell style**: `#!/bin/bash`, `set -eo pipefail`, **tabs**, short comments
+  explaining *why*, `shellcheck`-clean (`disable=SC1090,SC1091` only, see
+  `.shellcheckrc`). Keep functions small and prefixed per area (`dc_*`, `docker_*`,
+  `agent_*`).
+- **Verify before finishing**: `make lint` (or `./scripts/lint.sh sh|config`).
+  Needs `shellcheck`, `jq`, `python3-yaml`.
+
+## Layer 1: base
+
+`agent-run.sh` is the contract. A wrapper only sets variables, then calls
+`agent_run "$@"`:
+
+| Var | Meaning |
+|---|---|
+| `agent_name` | container prefix + help text (`pi`, `goose`) |
+| `agent_image` | image to run |
+| `agent_cmd` | default command array |
+| `agent_home` | config dir; default location of `$agent_home/.env` |
+| `agent_volumes` | host dirs mounted at the same container path |
+| `agent_env` | extra `-e VAR=value` pairs |
+| `agent_usage` | extra `--help` lines |
+| `agent_setup()` | optional hook: runs **after** `WORKDIR`/`NAME`/`DOCKER_USERNAME` are set, **before** arg parsing; use it to build a project image / mutate `DOCKER_ARGS` |
+
+`agent_run` adds: `--rm --init`, memory/CPU caps (`AGENT_MEMORY=4g`,
+`AGENT_CPUS=4`), `AGENT_NET`, `AGENT_UID/GID`, `SUDO`, env-file, workdir mount,
+`-t` when stdin is a TTY. `AGENT_*` env vars are documented in `--help`.
+
+The entrypoint (`entrypoint-base.sh`) sources `ct-set-agent-uid.sh`, then
+`gosu`s to `AGENT_USER` (default `agent`), chaining the image's original
+entrypoint via `AGENT_ORIG_ENTRYPOINT` when set. `--root-shell` bypasses gosu;
+`--sudo` (wrapper flag → `SUDO=1`) grants passwordless sudo.
+
+## Layer 2: harnesses
+
+Anatomy (`pi/` is the reference, `goose/` the minimal one):
+
+```
+<harness>/
+├── Dockerfile               # FROM personal/ai-ag-base + shared feature install
+├── Makefile                 # docker_<name> target vars, add_docker_target
+├── <harness>-agent.sh       # wrapper: agent_* vars + agent_run "$@"
+├── devcontainer/harness.sh  # install_harness(): CLI into /usr/local/bin (build time)
+└── config-*/ or config/     # bind-mounted user config, installed via `make install`
+```
+
+- Dockerfiles **reuse the devcontainer feature** instead of duplicating setup:
+  `COPY devcontainer/harness.sh`, `COPY --from=agent-base devcontainer/feature/install.sh`,
+  then run it with `AGENT_BASE_INSTALLED=1` (base deps already present) and
+  `--mount=from=mcp-addons` (addons' `install.sh`).
+- **pi variants**: `PI_CFG=pi|omp` selects the image (`ai-ag-pi[-suffix]`),
+  the command (`pi`/`omp`), the config dir (`~/.config/pi-agent[-suffix]`) and
+  the `config-<variant>/` directory.
+  `make -C pi install` rsyncs `config-<PI_CFG>/` and merges `settings.tpl.json`
+  into the runtime `settings.json` via `jq -s '.[0] * .[1]'`, then writes
+  `~/.config/pi-agent-default.env` (`PI_CFG=...`) and symlinks the wrapper into
+  `~/.local/bin/`.
+  Note: `install` assumes a `settings.tpl.json`; `config-omp/` doesn't ship one.
+- **goose**: image and devcontainer both install the official **prebuilt** CLI
+  through `goose/devcontainer/harness.sh` (no source build); the version is
+  pinned once, as `GOOSE_VERSION` in that file — bump it there only.
+- Harness CLIs install to `/usr/local/bin` (or `BUN_INSTALL=/usr/local`) so the
+  `agent` user finds them without extra PATH work. PATH additions live in the
+  feature's `containerEnv` and the Dockerfile `ENV`.
+
+## Layer 3: MCP services vs addons
+
+Two different things, two different mechanisms:
+
+| | compose **service** | in-image **addon** |
+|---|---|---|
+| Example | `mcp-servers/searxng/` (searxng + mcp-searxng + scrapling) | `mcp-servers/code-indexing/` (cymbal) |
+| Runs | separate container(s), `restart: always` | CLI inside the agent image |
+| Wiring | `mcp-servers/mcp-all.compose.yml` → `compose.mcp.yml` / `compose.aio.yml` | `<addon>/install.sh`, injected as `--build-context mcp-addons` and by the devcontainer feature |
+| Config | each harness' MCP config points at `http://<container>:<port>/...` | usually none; tool is on PATH |
+| Disabled example | — | `mcp-servers/ketch/install.disable.sh` (rename to enable) |
+
+Harness MCP config locations:
+
+| Harness | File | Style |
+|---|---|---|
+| pi | `pi/config-pi/mcp.json` | `{"mcpServers": {"name": {"url": ...}}}` |
+| goose | `goose/config/config.yaml` → `extensions.<name>` | `type: streamable_http`, `uri: ...` |
+| omp | `pi/config-omp/config.yml` | native config (searxng endpoint, not MCP JSON) |
+
+`mcp-servers/searxng/` is more than a service: it builds a custom SearXNG image
+whose entrypoint (`scripts/new-entrypoint.sh`) splits secrets out of the user
+`config/settings.yml` and merges them via `scripts/merge_settings.py`, so the
+tracked config never contains a secret key. Keep that property.
+
+## llama.cpp
+
+- `make docker_llamacpp` → `make -C llama.cpp` → builds `GPU_PLATFORM`
+  (`vulkan` default, or `rocm`/`cuda`), image `personal/llama.cpp-<gpu>`.
+- `llama.cpp/llamacpp.compose.yml` includes `llamacpp-${GPU_PLATFORM}.compose.yml`;
+  the service has `profiles: ['llamacpp']`, and `llama.cpp/compose.yml` +
+  `compose.aio.yml` reset it (`profiles: !reset []`) so a plain
+  `docker compose up` starts it. Use `--profile llamacpp` only with the inner file.
+- `-f llamacpp.compose.yml`: `LLAMA_HOST_MODELS_DIR` (host, read-only) and
+  `.env` (GPU_PLATFORM, bind address/port) come from `llama.cpp/.env`.
+- Models are selected via `--models-preset /etc/llamacpp/models_<gpu>.ini`.
+
+## Top-level make targets
+
+| Target | Effect |
+|---|---|
+| `make docker_base` | base image |
+| `make docker_pi` / `docker_goose` | harness images |
+| `make docker_all` | base + goose + pi (no llama.cpp) |
+| `make docker_llamacpp` | llama.cpp image for `GPU_PLATFORM` |
+| `make -C pi install` / `make install_all` | install configs + wrapper symlinks |
+| `make lint` | shellcheck + config syntax |
+
+## Where to look next
+
+| Task | Skill |
+|---|---|
+| add a harness / variant | `.agents/skills/add-harness/` |
+| add an MCP service (compose) | `.agents/skills/add-mcp-service/` |
+| add an in-image tool/addon | `.agents/skills/add-container-addon/` |
+| touch the shared devcontainer feature | `.agents/skills/sync-devcontainer-feature/` |
+| debug a run / devcontainer build | `.agents/skills/debug-container-run/` |
+
+## Non-obvious gotchas
+
+- Both harness images install **every** `mcp-servers/*/install.sh` through the
+  shared feature (pi and goose Dockerfiles mount `mcp-addons` and run
+  `install-devcontainer.sh`). A Dockerfile that does *not* use the feature has
+  to add its own `RUN` — and must not mask failures with `|| true`.
+- The devcontainer path always installs **all** addons (the feature loops over
+  `mcp-addons/*/`).
+- Devcontainer builds are Debian-only; `install-base.sh` aborts without `apt-get`.
+- Project `.devcontainer/devcontainer.json` is JSONC: only **full-line** `//`
+  comments are stripped (`sed '/^[[:space:]]*\/\//d'`), so don't use trailing
+  comments.
+- `dc_agent_setup` rewrites the image tag to `<prefix>/ai-ag-<harness>-<NAME>`,
+  so devcontainer builds are per-project (cache in
+  `${XDG_CACHE_HOME:-$HOME/.cache}/ai-agent/`).
+- `AGENT_DEVCONTAINER=0` (legacy: `PI_DEVCONTAINER=0`) opts out of the
+  `.devcontainer` build and uses the stock image.
+- Images are built locally; there is no registry to pull from.
