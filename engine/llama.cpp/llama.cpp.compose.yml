@@ -1,0 +1,6 @@
+
+# Loaded via `-f` from the repo root, so this path is project-dir relative;
+# the included variant then resolves its own ./config/ relative to this dir.
+include:
+  - engine/llama.cpp/llamacpp-${GPU_PLATFORM:-vulkan}.compose.yml
+

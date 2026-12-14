@@ -3,7 +3,9 @@
 # Set a custom docker image prefix
 #IMAGE_PREFIX = yourdockername/
 
-# llama.cpp backend: image built by `make docker_llamacpp`, also used by `make up`
+# Inference engine under engine/ (dir with a Makefile + <name>.compose.yml)
+#ENGINE = llama.cpp
+# Engine GPU backend: image built by `make docker_engine`, used by `make up`
 # (vulkan | rocm | cuda)
 #GPU_PLATFORM = cuda
 # CUDA arch, only read by the cuda build (RTX 30xx=86, 40xx=89, 50xx=120)

@@ -1,4 +1,0 @@
-
-include:
-  - llamacpp-${GPU_PLATFORM:-vulkan}.compose.yml
-

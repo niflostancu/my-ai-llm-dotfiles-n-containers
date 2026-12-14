@@ -4,7 +4,6 @@ services:
   llamacpp:
     container_name: ai-llama-server
     image: ${LLAMACPP_IMAGE:-personal/llama.cpp-cuda}
-    profiles: [ 'llamacpp' ]
     restart: unless-stopped
     devices:
       - nvidia.com/gpu=all

@@ -8,7 +8,7 @@ Docker network:
    a Dockerfile and a devcontainer installer.
 3. **MCP services / addons** — either long-running compose services (searxng,
    scrapling) or CLI tools baked into the images (cymbal/code-indexing).
-4. **llama.cpp** — local OpenAI-compatible model server (`host.docker.internal:11444`).
+4. **llama.cpp** (`ENGINE` knob, default) — local OpenAI-compatible model server (`host.docker.internal:11444`).
 
 ```
 host                          docker
@@ -19,7 +19,7 @@ pi-agent.sh ──> agent_run ──> docker run ──┐
 goose-agent.sh ────────────────────────────┤
                                            ├─ network ai-agents-net (d-ai-net)
 make up ──> compose.yml ── searxng/mcp-scrapling ─┤
-                        └─ llama-server (profile) ┘
+                        └─ llama-server (via -f) ┘
 ```
 
 Everything is **Debian-based**, **root-at-build / `agent`-at-runtime**, and
@@ -41,7 +41,7 @@ Everything is **Debian-based**, **root-at-build / `agent`-at-runtime**, and
 | `pi/` | pi harness: Dockerfile, Makefile, `pi-agent.sh`, `devcontainer/harness.sh`, `config-*` |
 | `goose/` | goose harness: same shape, single variant |
 | `mcp-servers/` | addons (`*/install.sh`) and services (`*/compose.yml`) |
-| `engine/llama.cpp/` | inference engines: llama.cpp server images (vulkan/rocm/cuda) + compose + model presets |
+| `engine/<name>/` | inference engines (`ENGINE` knob): Makefile + `<name>.compose.yml`; `llama.cpp/` = vulkan/rocm/cuda images + model presets |
 | `scripts/lint.sh` | shellcheck + YAML/JSON syntax (`make lint`) |
 | `_experiments/` | git-ignored scratch, never linted, not part of the stack |
 
@@ -156,14 +156,25 @@ tracked config never contains a secret key. Keep that property.
 
 ## Inference engines (`engine/`)
 
+- `ENGINE` (top-level Makefile / `config.local.mk`, default `llama.cpp`)
+  selects the engine dir: `make docker_engine` builds it (`-C engine/$(ENGINE)`,
+  default target), `make up` adds `engine/$(ENGINE)/$(ENGINE).compose.yml` via
+  `-f` (only when `STACK=all`). Engine contract: a Makefile whose default
+  target builds the image + a `<ENGINE>.compose.yml`. Since that file is passed
+  via `-f` from the repo root, paths inside it are project-dir (repo-root)
+  relative; use `include` for sibling files so their own relative paths resolve
+  against the engine dir (e.g. the llama.cpp `./config/` volume).
 - `GPU_PLATFORM` (in `config.local.mk`/`config.sample.mk`: `vulkan` default,
-  `rocm`/`cuda`) selects both the built image (`make docker_llamacpp`) and the
+  `rocm`/`cuda`) selects both the built image (`make docker_engine`) and the
   compose variant read by `make up` — one knob, no drift. The top-level Makefile
   includes `config.local.mk` and **exports** `GPU_PLATFORM`; compose reads it
   from the environment (shell env wins over `engine/llama.cpp/.env`).
-- `engine/llama.cpp/llamacpp.compose.yml` includes `llamacpp-${GPU_PLATFORM}.compose.yml`;
-  the service keeps `profiles: ['llamacpp']`, so `make up` enables it with
-  `--profile llamacpp` and `make up STACK=mcp` starts only the MCP services.
+- `engine/llama.cpp/llama.cpp.compose.yml` includes `llamacpp-${GPU_PLATFORM}.compose.yml`;
+  the Makefile's `-f` choice does the gating (no compose profile), so
+  `make up STACK=mcp` starts only the MCP services. `make down` runs with
+  `--remove-orphans`, so it clears engine containers even after `ENGINE`
+  changed (`--remove-orphans` on `up` would auto-replace a running engine
+  on switch, if ever wanted).
 - Runtime knobs (`LLAMA_HOST_MODELS_DIR`, `LLAMA_HOST_BIND/PORT`,
   `SEARXNG_HOST_BIND/PORT`) are Makefile variables (defaults in the top-level
   `Makefile`, per-machine in `config.local.mk`) **exported** to compose; no
@@ -177,7 +188,7 @@ tracked config never contains a secret key. Keep that property.
 | `make docker_base` | base image |
 | `make docker_pi` / `docker_goose` | harness images |
 | `make docker_all` | base + goose + pi (no llama.cpp) |
-| `make docker_llamacpp` | llama.cpp image for `GPU_PLATFORM` |
+| `make docker_engine` | image for `ENGINE` (llama.cpp) on `GPU_PLATFORM` |
 | `make up` / `make down` | root `compose.yml` stack (`STACK=all\|mcp`) |
 | `make -C pi install` / `make install_all` | install configs + wrapper symlinks |
 | `make lint` | shellcheck + config syntax |

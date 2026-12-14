@@ -5,8 +5,6 @@ services:
     container_name: ai-llama-server
     # image built using Makefile
     image: ${LLAMACPP_IMAGE:-personal/llama.cpp-vulkan}
-    # only run when this profile was enabled
-    profiles: [ 'llamacpp' ]
     restart: unless-stopped
     privileged: true
     ipc: host

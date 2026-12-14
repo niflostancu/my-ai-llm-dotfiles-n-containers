@@ -106,7 +106,8 @@ curl -sS http://127.0.0.1:11444/health      # llama server
 - `host.docker.internal` is added by `agent_run` (host-gateway). It works even
   though the network bridge binds `127.0.0.1`.
 - A service started before the network existed: `docker compose -f compose.yml
-  up -d --force-recreate <svc>` (add `--profile llamacpp` for llama.cpp).
+  up -d --force-recreate <svc>` (llama.cpp needs `-f
+  engine/llama.cpp/llama.cpp.compose.yml` too, as `make up` does).
 - omp variants use a different config file; a missing MCP entry there is a
   config problem, not a network one.
 

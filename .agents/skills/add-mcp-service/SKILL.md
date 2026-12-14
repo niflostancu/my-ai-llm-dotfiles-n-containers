@@ -132,5 +132,6 @@ Then start the harness (`pi`, `goose`) and confirm the MCP tool appears. For pi,
   the first run.
 - Don't add `depends_on` across compose files that don't share a project —
   use the shared network instead.
-- The whole stack (llama.cpp + MCP) is `make up`; `make up STACK=mcp` skips
-  llama.cpp. Keep both working when adding includes.
+- The whole stack (inference engine + MCP) is `make up`; the engine is added
+  via `-f engine/$(ENGINE)/...` and `make up STACK=mcp` skips it. Keep both
+  working when adding includes.

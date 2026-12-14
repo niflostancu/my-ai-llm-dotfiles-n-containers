@@ -2,8 +2,12 @@
 
 -include config.local.mk
 
-# llama.cpp backend: built by `make docker_llamacpp` and used by `make up`
-# (vulkan | rocm | cuda)
+# Inference engine under engine/ (e.g., llama.cpp). Each engine dir has
+# a Makefile (default target builds the image) and <ENGINE>.compose.yml
+ENGINE ?= llama.cpp
+ENGINE_COMPOSE = engine/$(ENGINE)/$(ENGINE).compose.yml
+# engine GPU backend (llama.cpp: vulkan | rocm | cuda), built by
+# `make docker_engine` and selected by the compose variant
 GPU_PLATFORM ?= vulkan
 # compose runtime knobs — overridden per machine in config.local.mk or on the CLI
 LLAMA_HOST_BIND ?= 127.0.0.1
@@ -19,21 +23,23 @@ STACK ?= all
 export GPU_PLATFORM LLAMA_HOST_BIND LLAMA_HOST_PORT LLAMA_HOST_MODELS_DIR \
 	LLAMA_MODELS_PRESET SEARXNG_HOST_BIND SEARXNG_HOST_PORT
 
-.PHONY: up down docker_all docker_base docker_goose docker_pi docker_llamacpp install_all
+.PHONY: up down docker_all docker_base docker_goose docker_pi docker_engine install_all
 
 # ---- stack (single compose project) -------------------------------------
-# llama.cpp is behind the `llamacpp` profile, so STACK=mcp simply skips it
+# the inference engine is added via -f only when STACK=all, so STACK=mcp
+# simply skips it
 
 compose_cmd = docker compose -f compose.yml
 
 up:
-	$(compose_cmd) $(if $(filter all,$(STACK)),--profile llamacpp) up -d
+	$(compose_cmd) $(if $(filter all,$(STACK)),-f $(ENGINE_COMPOSE)) up -d
 
+# --remove-orphans also kills disabled containers (due to config change)
 down:
-	$(compose_cmd) --profile llamacpp down
+	$(compose_cmd) down --remove-orphans
 
 logs:
-	$(compose_cmd) logs -f
+	$(compose_cmd) -f $(ENGINE_COMPOSE) logs -f
 
 env:
 	env
@@ -45,8 +51,8 @@ docker_all: docker_base docker_goose docker_pi
 docker_base:
 	$(MAKE) -C base
 
-docker_llamacpp:
-	$(MAKE) -C engine/llama.cpp GPU_PLATFORM=$(GPU_PLATFORM)
+docker_engine:
+	$(MAKE) -C engine/$(ENGINE) GPU_PLATFORM=$(GPU_PLATFORM)
 
 docker_goose:
 	$(MAKE) -C goose
