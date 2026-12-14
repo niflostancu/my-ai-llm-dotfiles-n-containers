@@ -41,7 +41,7 @@ Everything is **Debian-based**, **root-at-build / `agent`-at-runtime**, and
 | `pi/` | pi harness: Dockerfile, Makefile, `pi-agent.sh`, `devcontainer/harness.sh`, `config-*` |
 | `goose/` | goose harness: same shape, single variant |
 | `mcp-servers/` | addons (`*/install.sh`) and services (`*/compose.yml`) |
-| `llama.cpp/` | server images (vulkan/rocm/cuda) + compose + model presets |
+| `engine/llama.cpp/` | inference engines: llama.cpp server images (vulkan/rocm/cuda) + compose + model presets |
 | `scripts/lint.sh` | shellcheck + YAML/JSON syntax (`make lint`) |
 | `_experiments/` | git-ignored scratch, never linted, not part of the stack |
 
@@ -154,14 +154,14 @@ whose entrypoint (`scripts/new-entrypoint.sh`) splits secrets out of the user
 `config/settings.yml` and merges them via `scripts/merge_settings.py`, so the
 tracked config never contains a secret key. Keep that property.
 
-## llama.cpp
+## Inference engines (`engine/`)
 
 - `GPU_PLATFORM` (in `config.local.mk`/`config.sample.mk`: `vulkan` default,
   `rocm`/`cuda`) selects both the built image (`make docker_llamacpp`) and the
   compose variant read by `make up` — one knob, no drift. The top-level Makefile
   includes `config.local.mk` and **exports** `GPU_PLATFORM`; compose reads it
-  from the environment (shell env wins over `llama.cpp/.env`).
-- `llama.cpp/llamacpp.compose.yml` includes `llamacpp-${GPU_PLATFORM}.compose.yml`;
+  from the environment (shell env wins over `engine/llama.cpp/.env`).
+- `engine/llama.cpp/llamacpp.compose.yml` includes `llamacpp-${GPU_PLATFORM}.compose.yml`;
   the service keeps `profiles: ['llamacpp']`, so `make up` enables it with
   `--profile llamacpp` and `make up STACK=mcp` starts only the MCP services.
 - Runtime knobs (`LLAMA_HOST_MODELS_DIR`, `LLAMA_HOST_BIND/PORT`,

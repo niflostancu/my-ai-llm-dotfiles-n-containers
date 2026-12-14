@@ -46,7 +46,7 @@ docker_base:
 	$(MAKE) -C base
 
 docker_llamacpp:
-	$(MAKE) -C llama.cpp GPU_PLATFORM=$(GPU_PLATFORM)
+	$(MAKE) -C engine/llama.cpp GPU_PLATFORM=$(GPU_PLATFORM)
 
 docker_goose:
 	$(MAKE) -C goose

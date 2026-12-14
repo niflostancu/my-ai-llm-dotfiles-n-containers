@@ -38,8 +38,8 @@ docker_llamacpp_cuda-buildx-args = \
 	--build-arg "CUDA_VERSION=$(CUDA_VERSION)" \
 	--build-arg "LLAMA_CUDA_ARCHITECTURES=$(GPU_CUDA_ARCHITECTURES)"
 
--include ../config.local.mk
-include ../base/_docker_lib.mk
+-include ../../config.local.mk
+include ../../base/_docker_lib.mk
 
 .PHONY: all install
 all: build

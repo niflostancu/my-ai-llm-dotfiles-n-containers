@@ -1,9 +1,9 @@
 # Stack entry point, driven by `make up` / `make down`.
 # `make up` starts everything; `make up STACK=mcp` leaves llama.cpp out
-# (its service sits behind the `llamacpp` profile in llama.cpp/).
+# (its service sits behind the `llamacpp` profile in engine/llama.cpp/).
 
 name: ai-stack
 
 include:
-  - llama.cpp/llamacpp.compose.yml
+  - engine/llama.cpp/llamacpp.compose.yml
   - mcp-servers/mcp-all.compose.yml
