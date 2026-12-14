@@ -18,8 +18,8 @@ make docker_* ──> image personal/ai-ag-<harness>       [base layer]
 pi-agent.sh ──> agent_run ──> docker run ──┐
 goose-agent.sh ────────────────────────────┤
                                            ├─ network ai-agents-net (d-ai-net)
-compose.mcp.yml ── searxng/mcp-scrapling ──┤
-compose.aio.yml  ── llama-server ──────────┘
+make up ──> compose.yml ── searxng/mcp-scrapling ─┤
+                        └─ llama-server (profile) ┘
 ```
 
 Everything is **Debian-based**, **root-at-build / `agent`-at-runtime**, and
@@ -137,7 +137,7 @@ Two different things, two different mechanisms:
 |---|---|---|
 | Example | `mcp-servers/searxng/` (searxng + mcp-searxng + scrapling) | `mcp-servers/code-indexing/` (cymbal) |
 | Runs | separate container(s), `restart: always` | CLI inside the agent image |
-| Wiring | `mcp-servers/mcp-all.compose.yml` → `compose.mcp.yml` / `compose.aio.yml` | `<addon>/install.sh`, injected as `--build-context mcp-addons` and by the devcontainer feature |
+| Wiring | `mcp-servers/mcp-all.compose.yml` → root `compose.yml` | `<addon>/install.sh`, injected as `--build-context mcp-addons` and by the devcontainer feature |
 | Config | each harness' MCP config points at `http://<container>:<port>/...` | usually none; tool is on PATH |
 | Disabled example | — | `mcp-servers/ketch/install.disable.sh` (rename to enable) |
 
@@ -156,14 +156,16 @@ tracked config never contains a secret key. Keep that property.
 
 ## llama.cpp
 
-- `make docker_llamacpp` → `make -C llama.cpp` → builds `GPU_PLATFORM`
-  (`vulkan` default, or `rocm`/`cuda`), image `personal/llama.cpp-<gpu>`.
+- `GPU_PLATFORM` (in `config.local.mk`/`config.sample.mk`: `vulkan` default,
+  `rocm`/`cuda`) selects both the built image (`make docker_llamacpp`) and the
+  compose variant read by `make up` — one knob, no drift. The top-level Makefile
+  includes `config.local.mk` and **exports** `GPU_PLATFORM`; compose reads it
+  from the environment (shell env wins over `llama.cpp/.env`).
 - `llama.cpp/llamacpp.compose.yml` includes `llamacpp-${GPU_PLATFORM}.compose.yml`;
-  the service has `profiles: ['llamacpp']`, and `llama.cpp/compose.yml` +
-  `compose.aio.yml` reset it (`profiles: !reset []`) so a plain
-  `docker compose up` starts it. Use `--profile llamacpp` only with the inner file.
-- `-f llamacpp.compose.yml`: `LLAMA_HOST_MODELS_DIR` (host, read-only) and
-  `.env` (GPU_PLATFORM, bind address/port) come from `llama.cpp/.env`.
+  the service keeps `profiles: ['llamacpp']`, so `make up` enables it with
+  `--profile llamacpp` and `make up STACK=mcp` starts only the MCP services.
+- `LLAMA_HOST_MODELS_DIR` (host, read-only), bind address/port and the models
+  preset come from `llama.cpp/.env`, passed as `--env-file` by the Makefile.
 - Models are selected via `--models-preset /etc/llamacpp/models_<gpu>.ini`.
 
 ## Top-level make targets
@@ -174,6 +176,7 @@ tracked config never contains a secret key. Keep that property.
 | `make docker_pi` / `docker_goose` | harness images |
 | `make docker_all` | base + goose + pi (no llama.cpp) |
 | `make docker_llamacpp` | llama.cpp image for `GPU_PLATFORM` |
+| `make up` / `make down` | root `compose.yml` stack (`STACK=all\|mcp`) |
 | `make -C pi install` / `make install_all` | install configs + wrapper symlinks |
 | `make lint` | shellcheck + config syntax |
 

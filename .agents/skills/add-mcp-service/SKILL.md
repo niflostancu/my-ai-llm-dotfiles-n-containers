@@ -66,9 +66,9 @@ include:
   - <name>/compose.yml
 ```
 
-That is the only wiring needed: `compose.mcp.yml` and `compose.aio.yml` both
-include `mcp-all.compose.yml`. Don't edit those two unless you are adding a
-service that must *not* live in the MCP stack.
+That is the only wiring needed: the root `compose.yml` (driven by `make up`)
+includes `mcp-all.compose.yml`. Don't edit it unless you are adding a service
+that must *not* live in the MCP stack.
 
 ## 3. Register it in the harness configs
 
@@ -110,8 +110,8 @@ service belongs in (a minimal variant may intentionally ship almost nothing).
 
 ```bash
 cd /home/niflo/Documents/Personal/Containers/ai
-docker compose -f compose.mcp.yml config -q    # syntax
-docker compose -f compose.mcp.yml up -d
+make up STACK=mcp                             # starts MCP services only
+docker compose -f compose.yml config -q       # syntax
 docker ps --filter name=ai-<name>
 docker logs ai-<name>-<svc>
 # reachability from an agent container / from the host:
@@ -132,5 +132,5 @@ Then start the harness (`pi`, `goose`) and confirm the MCP tool appears. For pi,
   the first run.
 - Don't add `depends_on` across compose files that don't share a project —
   use the shared network instead.
-- The stack is also startable all at once via `docker compose -f compose.aio.yml
-  up` (llama.cpp + MCP); keep that working when adding includes.
+- The whole stack (llama.cpp + MCP) is `make up`; `make up STACK=mcp` skips
+  llama.cpp. Keep both working when adding includes.

@@ -57,8 +57,11 @@ services:
       - searxng-backend
 
 volumes:
+  # pinned: include/rename of the top-level project must not orphan this data
   core-data:
+    name: ai-searxng-core-data
   valkey-data:
+    name: ai-searxng-valkey-data
 
 networks:
   searxng-backend:
