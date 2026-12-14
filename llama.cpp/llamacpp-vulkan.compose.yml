@@ -31,7 +31,7 @@ services:
     #   GGML_VK_VISIBLE_DEVICES: "0"
     command: [
       "llama-server", "--host", "0.0.0.0", "--port", "11444",
-      "--models-preset", "/etc/llamacpp/models_rocm.ini"
+      "--models-preset", "${LLAMA_MODELS_PRESET:-/etc/llamacpp/models.local.ini}"
     ]
 
 networks:

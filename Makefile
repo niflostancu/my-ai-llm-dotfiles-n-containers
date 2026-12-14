@@ -9,6 +9,7 @@ GPU_PLATFORM ?= vulkan
 LLAMA_HOST_BIND ?= 127.0.0.1
 LLAMA_HOST_PORT ?= 11444
 LLAMA_HOST_MODELS_DIR ?= /var/ai/llama-models
+LLAMA_MODELS_PRESET ?= /etc/llamacpp/models.local.ini
 SEARXNG_HOST_BIND ?=
 SEARXNG_HOST_PORT ?= 11480
 # what `make up` starts: all (MCP + llama.cpp) | mcp (MCP services only)
@@ -16,7 +17,7 @@ STACK ?= all
 
 # exported so compose interpolates them (shell env wins over any .env file)
 export GPU_PLATFORM LLAMA_HOST_BIND LLAMA_HOST_PORT LLAMA_HOST_MODELS_DIR \
-	SEARXNG_HOST_BIND SEARXNG_HOST_PORT
+	LLAMA_MODELS_PRESET SEARXNG_HOST_BIND SEARXNG_HOST_PORT
 
 .PHONY: up down docker_all docker_base docker_goose docker_pi docker_llamacpp install_all
 

@@ -14,6 +14,7 @@ LLAMA_HOST_BIND = 127.0.0.1
 LLAMA_HOST_PORT = 11444
 # host path bind-mounted read-only at /models inside the llama server
 LLAMA_HOST_MODELS_DIR = /var/ai/llama-models
+LLAMA_MODELS_PRESET = /etc/llamacpp/models.local.ini
 # SEARXNG_HOST_BIND = 127.0.0.1
 # SEARXNG_HOST_PORT = 11480
 
