@@ -33,7 +33,6 @@ services:
     environment:
       HIP_VISIBLE_DEVICES: "0,1"
       # GGML_VK_VISIBLE_DEVICES: "0"
-    env_file: .env
     command: [
       "llama-server", "--host", "0.0.0.0", "--port", "11444",
       "--models-preset", "/etc/llamacpp/models_rocm.ini"

@@ -9,13 +9,13 @@
 # CUDA arch, only read by the cuda build (RTX 30xx=86, 40xx=89, 50xx=120)
 #GPU_CUDA_ARCHITECTURES = 120
 
-# or use autodetection:
-#ifeq (,$(shell command -v nvidia-smi >/dev/null 2>&1 || echo FAIL))
-#GPU_PLATFORM=cuda
-#else
-#GPU_PLATFORM=vulkan
-#endif
-#$(info Using GPU_PLATFORM=$(GPU_PLATFORM))
+# Compose runtime env, exported to `docker compose` by `make up` / `make down`
+LLAMA_HOST_BIND = 127.0.0.1
+LLAMA_HOST_PORT = 11444
+# host path bind-mounted read-only at /models inside the llama server
+LLAMA_HOST_MODELS_DIR = /var/ai/llama-models
+# SEARXNG_HOST_BIND = 127.0.0.1
+# SEARXNG_HOST_PORT = 11480
 
 # What `make up` starts: all (MCP + llama.cpp) | mcp (MCP services only)
 #STACK = mcp

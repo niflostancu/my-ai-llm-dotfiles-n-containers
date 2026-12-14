@@ -164,8 +164,10 @@ tracked config never contains a secret key. Keep that property.
 - `llama.cpp/llamacpp.compose.yml` includes `llamacpp-${GPU_PLATFORM}.compose.yml`;
   the service keeps `profiles: ['llamacpp']`, so `make up` enables it with
   `--profile llamacpp` and `make up STACK=mcp` starts only the MCP services.
-- `LLAMA_HOST_MODELS_DIR` (host, read-only), bind address/port and the models
-  preset come from `llama.cpp/.env`, passed as `--env-file` by the Makefile.
+- Runtime knobs (`LLAMA_HOST_MODELS_DIR`, `LLAMA_HOST_BIND/PORT`,
+  `SEARXNG_HOST_BIND/PORT`) are Makefile variables (defaults in the top-level
+  `Makefile`, per-machine in `config.local.mk`) **exported** to compose; no
+  `.env` needed for them. Secrets stay in per-service `.env` (`searxng`).
 - Models are selected via `--models-preset /etc/llamacpp/models_<gpu>.ini`.
 
 ## Top-level make targets
