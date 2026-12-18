@@ -41,7 +41,7 @@ RUN /tmp/build_llama_rocm.sh
 FROM ubuntu:${UBUNTU_VERSION}
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates curl tar xz-utils procps \
+        ca-certificates curl tar xz-utils procps python3 \
         libatomic1 libnuma1 libgomp1 libstdc++6 \
         # Vulkan SDK \
         libxcb-xinput0 libxcb-xinerama0 libxcb-cursor0 libvulkan1 vulkan-tools glslc \

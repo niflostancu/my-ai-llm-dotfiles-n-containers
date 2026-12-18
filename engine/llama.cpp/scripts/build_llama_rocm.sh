@@ -54,5 +54,4 @@ cmake --build build -- -j "$(nproc --ignore=2)"
 
 # install to prefix & remove build files
 cmake --install build
-rm -rf /opt/llama-build
 

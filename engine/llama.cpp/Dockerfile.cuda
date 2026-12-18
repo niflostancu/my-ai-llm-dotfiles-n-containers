@@ -33,7 +33,7 @@ RUN env LLAMA_CUDA_ARCHITECTURES="${LLAMA_CUDA_ARCHITECTURES}" /tmp/build_llama_
 FROM ${BASE_CUDA_RUN}
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates curl tar xz-utils procps \
+      ca-certificates curl tar xz-utils procps python3 \
       libnuma1 libgomp1 libstdc++6 libgoogle-perftools4 \
     && rm -rf /var/cache/apt/archives /var/lib/apt/lists/*
 

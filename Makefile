@@ -6,6 +6,8 @@
 # a Makefile (default target builds the image) and <ENGINE>.compose.yml
 ENGINE ?= llama.cpp
 ENGINE_COMPOSE = engine/$(ENGINE)/$(ENGINE).compose.yml
+# service name inside the engine compose file (for `make tool`)
+ENGINE_SERVICE ?= $(if $(filter llama.cpp,$(ENGINE)),llamacpp,$(ENGINE))
 # engine GPU backend (llama.cpp: vulkan | rocm | cuda), built by
 # `make docker_engine` and selected by the compose variant
 GPU_PLATFORM ?= vulkan
@@ -26,7 +28,7 @@ STACK ?= all
 export GPU_PLATFORM LLAMA_HOST_BIND LLAMA_HOST_PORT LLAMA_HOST_MODELS_DIR \
 	LLAMA_MODELS_PRESET SEARXNG_HOST_BIND SEARXNG_HOST_PORT
 
-.PHONY: up down docker_all docker_base docker_goose docker_pi docker_engine install_all
+.PHONY: up down tool docker_all docker_base docker_goose docker_pi docker_engine install_all
 
 # ---- stack (single compose project) -------------------------------------
 # the inference engine is added via -f only when STACK=all, so STACK=mcp
@@ -43,6 +45,12 @@ down:
 
 logs:
 	$(compose_cmd) -f $(ENGINE_COMPOSE) logs -f
+
+# one-off benchmark/tuneup script in the engine container (same image, GPU and
+# mounts as the server, no ports/restart): make tool CMD="python3 /scripts/x.py"
+tool:
+	@test -n "$(CMD)" || { echo 'usage: make tool CMD="..."' >&2; exit 2; }
+	$(compose_cmd) -f $(ENGINE_COMPOSE) run --rm $(ENGINE_SERVICE) $(CMD)
 
 env:
 	env
