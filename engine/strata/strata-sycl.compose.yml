@@ -5,6 +5,8 @@ services:
     container_name: ai-strata-server
     image: ${STRATA_IMAGE:-ghcr.io/niko1221/strata:0.2.31-sycl}
     restart: unless-stopped
+    # wrapper adds STRATA_ARGS to `strata launch` (stock entrypoint ignores extra args)
+    entrypoint: ["/usr/bin/tini", "--", "/bin/sh", "/opt/strata/entrypoint-args.sh"]
     ports:
       - "${STRATA_HOST_BIND:-127.0.0.1}:${STRATA_HOST_PORT:-11444}:8080"
     environment:
@@ -18,10 +20,14 @@ services:
       DRAFTING: ${STRATA_DRAFTING:-}
       TUNE: ${STRATA_TUNE:-skip}
       API_KEY: ${STRATA_API_KEY:-}
+      # raw `strata launch` args (space separated); see engine/strata/entrypoint.sh
+      STRATA_ARGS: "${STRATA_ARGS:-}"
     volumes:
       - strata-data:/data
       # host model files found at /models[/<model>] via STRATA_MODEL_PATH
       - ${STRATA_MODELS_DIR:-/var/ai/llama-models}:/models:ro
+      # entrypoint wrapper for STRATA_ARGS
+      - ./entrypoint.sh:/opt/strata/entrypoint-args.sh:ro
     devices:
       - /dev/dri:/dev/dri
     group_add:

@@ -14,29 +14,20 @@
 #GPU_ROCM_GFX = gfx1100
 
 # Compose runtime env, exported to `docker compose` by `make up` / `make down`
+# llama.cpp flags:
 LLAMA_HOST_BIND = 127.0.0.1
 LLAMA_HOST_PORT = 11444
 # host path bind-mounted read-only at /models inside the llama server
 LLAMA_HOST_MODELS_DIR = /var/ai/llama-models
 LLAMA_MODELS_PRESET = /etc/llamacpp/models.local.ini
 
-# Strata engine (ENGINE=strata): prebuilt ghcr.io images, no local build
-#STRATA_VERSION = 0.2.31
-#STRATA_CUDA_FLAVOR = cuda13      # cuda13 (RTX 20-50, driver 580+) | cuda12 (Pascal/Volta)
-# runtime knobs default to the LLAMA_* ones above when unset
-#STRATA_HOST_BIND = 127.0.0.1
-#STRATA_HOST_PORT = 11444
+# Strata engine (ENGINE=strata): check out engine/strata/engine.mk
 #STRATA_MODELS_DIR = /var/ai/llama-models   # mounted read-only at /models
 #STRATA_MODEL_PATH = /models/<model>        # existing .gguf/.strata file or folder; empty = download
-#STRATA_FAMILY = qwen
-#STRATA_MODEL = IQ3_XXS
-#STRATA_CONTEXT = 32k
-#STRATA_PARALLEL =
-#STRATA_VISION = off
-#STRATA_GPU =
-#STRATA_DRAFTING = auto
-#STRATA_TUNE = skip
-#STRATA_API_KEY = unused          # harnesses send Bearer "unused"; use a real 16+ char key on a LAN
+#STRATA_FAMILY = ...
+# raw `strata launch` args appended in the container; when set, the settings env vars above are not translated
+#STRATA_ARGS = --model-path /models/<model> --family qwen4-35b-a3b --context 32k
+
 # SEARXNG_HOST_BIND = 127.0.0.1
 # SEARXNG_HOST_PORT = 11480
 

@@ -30,10 +30,13 @@ STRATA_DRAFTING ?=
 STRATA_TUNE ?= skip
 # harnesses send "Bearer unused"; set a real key (16+ chars) before exposing on a LAN
 STRATA_API_KEY ?= unused
+# raw `strata launch` args, passed verbatim instead of the settings env vars above
+# (space separated; values with spaces are not supported by the container wrapper)
+STRATA_ARGS ?=
 # AMD/Intel render group; empty falls back to the name "render" in compose
 RENDER_GID ?= $(shell getent group render 2>/dev/null | cut -d: -f3)
 
 export STRATA_IMAGE STRATA_FLAVOR STRATA_HOST_BIND STRATA_HOST_PORT \
 	STRATA_MODELS_DIR STRATA_MODEL_PATH STRATA_FAMILY STRATA_MODEL \
 	STRATA_CONTEXT STRATA_PARALLEL STRATA_VISION STRATA_GPU \
-	STRATA_DRAFTING STRATA_TUNE STRATA_API_KEY RENDER_GID
+	STRATA_DRAFTING STRATA_TUNE STRATA_API_KEY STRATA_ARGS RENDER_GID

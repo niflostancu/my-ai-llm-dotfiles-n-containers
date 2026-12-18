@@ -195,6 +195,9 @@ tracked config never contains a secret key. Keep that property.
   8080, stores state in pinned volume `ai-strata-data`, mounts `${STRATA_MODELS_DIR}`
   at `/models:ro` (`STRATA_MODEL_PATH` selects files). Strata always needs an
   API key; default `STRATA_API_KEY=unused` matches the harnesses' `apiKey`.
+  `STRATA_ARGS` (space-separated) passes raw args to `strata launch` through
+  `engine/strata/entrypoint.sh`; when set, the `CONTEXT`/`MODEL`/... settings
+  env vars are bypassed (the stock entrypoint ignores positional args).
 
 ## Top-level make targets
 
