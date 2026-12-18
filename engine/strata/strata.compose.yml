@@ -1,0 +1,4 @@
+# Strata engine entry; loaded via `-f` from the repo root, so this path is
+# project-dir relative. No vulkan flavor exists (cuda | rocm | sycl only).
+include:
+  - engine/strata/strata-${GPU_PLATFORM:-vulkan}.compose.yml

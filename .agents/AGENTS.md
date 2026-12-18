@@ -8,7 +8,8 @@ Docker network:
    a Dockerfile and a devcontainer installer.
 3. **MCP services / addons** — either long-running compose services (searxng,
    scrapling) or CLI tools baked into the images (cymbal/code-indexing).
-4. **llama.cpp** (`ENGINE` knob, default) — local OpenAI-compatible model server (`host.docker.internal:11444`).
+4. **inference engine** (`ENGINE` knob: `llama.cpp` default, or `strata`) — local
+   OpenAI-compatible model server (`host.docker.internal:11444`).
 
 ```
 host                          docker
@@ -19,7 +20,7 @@ pi-agent.sh ──> agent_run ──> docker run ──┐
 goose-agent.sh ────────────────────────────┤
                                            ├─ network ai-agents-net (d-ai-net)
 make up ──> compose.yml ── searxng/mcp-scrapling ─┤
-                        └─ llama-server (via -f) ┘
+                        └─ model server (via -f) ┘
 ```
 
 Everything is **Debian-based**, **root-at-build / `agent`-at-runtime**, and
@@ -41,14 +42,15 @@ Everything is **Debian-based**, **root-at-build / `agent`-at-runtime**, and
 | `pi/` | pi harness: Dockerfile, Makefile, `pi-agent.sh`, `devcontainer/harness.sh`, `config-*` |
 | `goose/` | goose harness: same shape, single variant |
 | `mcp-servers/` | addons (`*/install.sh`) and services (`*/compose.yml`) |
-| `engine/<name>/` | inference engines (`ENGINE` knob): Makefile + `<name>.compose.yml`; `llama.cpp/` = vulkan/rocm/cuda images + model presets |
+| `engine/<name>/` | inference engines (`ENGINE` knob): Makefile + `<name>.compose.yml`; `llama.cpp/` = source-built vulkan/rocm/cuda + model presets, `strata/` = prebuilt ghcr images (cuda/rocm/sycl) |
 | `scripts/lint.sh` | shellcheck + YAML/JSON syntax (`make lint`) |
 | `_experiments/` | git-ignored scratch, never linted, not part of the stack |
 
 ## Invariants
 
 - **Image names**: `personal/ai-ag-base`, `personal/ai-ag-pi`, `-pi-omp`,
-  `personal/ai-ag-goose`, `personal/llama.cpp-<gpu>`.
+  `personal/ai-ag-goose`, `personal/llama.cpp-<gpu>`; Strata uses the upstream
+  prebuilt images `ghcr.io/niko1221/strata:<version>-<flavor>`.
   `personal/` comes from `IMAGE_PREFIX` (default in `_docker_lib.mk`, overridable
   in `config.local.mk`).
 - **Network**: `ai-agents-net`, bridge name `d-ai-net`. Wrappers create it; every
@@ -56,7 +58,8 @@ Everything is **Debian-based**, **root-at-build / `agent`-at-runtime**, and
   (`name: ai-agents-net`). Services are reached by **container name**
   (`http://ai-searxng-mcp:8080/mcp`), never via the host.
 - **Host reachability**: `--add-host=host.docker.internal:host-gateway` is added
-  by `agent_run`; the llama server binds `0.0.0.0` inside its container.
+  by `agent_run`; the model server binds `0.0.0.0` inside its container (the
+  published host bind is the engine's `*_HOST_BIND`, set to `0.0.0.0` locally).
 - **Two config layers per harness**: image (tools/CLIs) and `~/.config/<dir>`
   (bind-mounted, edited on the host). Never bake user config into images.
 - **Workdir is mounted 1:1** (`host:/abs/same/path`) so paths in prompts/tools
@@ -157,13 +160,16 @@ tracked config never contains a secret key. Keep that property.
 ## Inference engines (`engine/`)
 
 - `ENGINE` (top-level Makefile / `config.local.mk`, default `llama.cpp`)
-  selects the engine dir: `make docker_engine` builds it (`-C engine/$(ENGINE)`,
-  default target), `make up` adds `engine/$(ENGINE)/$(ENGINE).compose.yml` via
-  `-f` (only when `STACK=all`). Engine contract: a Makefile whose default
-  target builds the image + a `<ENGINE>.compose.yml`. Since that file is passed
-  via `-f` from the repo root, paths inside it are project-dir (repo-root)
-  relative; use `include` for sibling files so their own relative paths resolve
-  against the engine dir (e.g. the llama.cpp `./config/` volume).
+  selects the engine dir: `make docker_engine` builds/pulls it
+  (`-C engine/$(ENGINE)`, default target), `make up` adds
+  `engine/$(ENGINE)/$(ENGINE).compose.yml` via `-f` (only when `STACK=all`).
+  Engine contract: a Makefile whose default target provides the image + a
+  `<ENGINE>.compose.yml`, optionally an `engine.mk` fragment with defaults/
+  exports (the top-level Makefile `-include`s `engine/$(ENGINE)/engine.mk`
+  after `config.local.mk`). Since the compose entry is passed via `-f` from the
+  repo root, paths inside it are project-dir (repo-root) relative; use `include`
+  for sibling files so their own relative paths resolve against the engine dir
+  (e.g. the llama.cpp `./config/` volume).
 - `GPU_PLATFORM` (in `config.local.mk`/`config.sample.mk`: `vulkan` default,
   `rocm`/`cuda`) selects both the built image (`make docker_engine`) and the
   compose variant read by `make up` — one knob, no drift. The top-level Makefile
@@ -180,6 +186,15 @@ tracked config never contains a secret key. Keep that property.
   `Makefile`, per-machine in `config.local.mk`) **exported** to compose; no
   `.env` needed for them. Secrets stay in per-service `.env` (`searxng`).
 - Models are selected via `--models-preset /etc/llamacpp/models_<gpu>.ini`.
+- `engine/strata/` pulls prebuilt images (`docker pull`, no build) for flavors
+  `cuda13|cuda12|rocm-gfx110x|rocm-gfx120x|rocm-gfx1151|sycl`; no Vulkan
+  backend. `STRATA_CUDA_FLAVOR` picks cuda13/cuda12, `STRATA_ROCM_FLAVOR`
+  derives from `GPU_ROCM_GFX` (gfx1100/1101/1102→gfx110x, gfx1200/1201→gfx120x,
+  gfx1151→gfx1151). Its `engine.mk` exports `STRATA_*` knobs (defaults mirror
+  `LLAMA_*` / `SEARXNG_*`); container publishes `STRATA_HOST_PORT` to internal
+  8080, stores state in pinned volume `ai-strata-data`, mounts `${STRATA_MODELS_DIR}`
+  at `/models:ro` (`STRATA_MODEL_PATH` selects files). Strata always needs an
+  API key; default `STRATA_API_KEY=unused` matches the harnesses' `apiKey`.
 
 ## Top-level make targets
 
@@ -188,7 +203,7 @@ tracked config never contains a secret key. Keep that property.
 | `make docker_base` | base image |
 | `make docker_pi` / `docker_goose` | harness images |
 | `make docker_all` | base + goose + pi (no llama.cpp) |
-| `make docker_engine` | image for `ENGINE` (llama.cpp) on `GPU_PLATFORM` |
+| `make docker_engine` | build/pull image for `ENGINE` on `GPU_PLATFORM` |
 | `make up` / `make down` | root `compose.yml` stack (`STACK=all\|mcp`) |
 | `make -C pi install` / `make install_all` | install configs + wrapper symlinks |
 | `make lint` | shellcheck + config syntax |

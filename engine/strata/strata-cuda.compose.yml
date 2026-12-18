@@ -1,0 +1,49 @@
+# Docker Compose definitions for Strata (CUDA variant, prebuilt image)
+
+services:
+  strata:
+    container_name: ai-strata-server
+    image: ${STRATA_IMAGE:-ghcr.io/niko1221/strata:0.2.31-cuda13}
+    restart: unless-stopped
+    ports:
+      - "${STRATA_HOST_BIND:-127.0.0.1}:${STRATA_HOST_PORT:-11444}:8080"
+    environment:
+      FAMILY: ${STRATA_FAMILY:-}
+      MODEL: ${STRATA_MODEL:-}
+      MODEL_PATH: ${STRATA_MODEL_PATH:-}
+      CONTEXT: ${STRATA_CONTEXT:-}
+      PARALLEL: ${STRATA_PARALLEL:-}
+      VISION: ${STRATA_VISION:-off}
+      GPU: ${STRATA_GPU:-}
+      DRAFTING: ${STRATA_DRAFTING:-}
+      TUNE: ${STRATA_TUNE:-skip}
+      API_KEY: ${STRATA_API_KEY:-}
+    volumes:
+      - strata-data:/data
+      # host model files found at /models[/<model>] via STRATA_MODEL_PATH
+      - ${STRATA_MODELS_DIR:-/var/ai/llama-models}:/models:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+    shm_size: 2gb
+    stop_grace_period: 2m
+    networks:
+      - ai-agents
+
+volumes:
+  strata-data:
+    name: ai-strata-data
+
+networks:
+  ai-agents:
+    name: ai-agents-net
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.host_binding_ipv4: "127.0.0.1"
+      com.docker.network.bridge.name: "d-ai-net"

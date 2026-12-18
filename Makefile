@@ -16,8 +16,11 @@ LLAMA_HOST_MODELS_DIR ?= /var/ai/llama-models
 LLAMA_MODELS_PRESET ?= /etc/llamacpp/models.local.ini
 SEARXNG_HOST_BIND ?=
 SEARXNG_HOST_PORT ?= 11480
-# what `make up` starts: all (MCP + llama.cpp) | mcp (MCP services only)
+# what `make up` starts: all (MCP + engine) | mcp (MCP services only)
 STACK ?= all
+
+# engine dir may provide defaults/exports for its compose files (e.g. Strata)
+-include engine/$(ENGINE)/engine.mk
 
 # exported so compose interpolates them (shell env wins over any .env file)
 export GPU_PLATFORM LLAMA_HOST_BIND LLAMA_HOST_PORT LLAMA_HOST_MODELS_DIR \
