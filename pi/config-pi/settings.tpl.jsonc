@@ -1,0 +1,58 @@
+{
+  "packages": [
+    "npm:@juanibiapina/pi-extension-settings",
+    "npm:pi-zentui",
+    "npm:pi-thinking-box",
+    "npm:pi-input-history",
+    "npm:pi-llama-cpp",
+    "npm:@ff-labs/pi-fff",
+    "npm:pi-cymbal",
+    "npm:pi-move-session",
+    "npm:pi-md-export",
+    "npm:pi-tool-display",
+    "npm:pi-subagents",
+    "npm:@tintinweb/pi-subagents",
+    "npm:@getpipher/vision",
+    // Lazy PI
+    "git:github.com/DietrichGebert/ponytail",
+    "npm:pi-ask-user",
+    // "npm:pi-web-access",
+    // "git:github.com/VandeeFeng/pi-memory-md",
+    "npm:@devkade/pi-plan",
+    "npm:pi-simplify",
+    "npm:pi-add-dir",
+    "npm:pi-prompt-template-model",
+    "npm:@plannotator/pi-extension",
+    "npm:pi-slopchop",
+    "npm:@juanibiapina/pi-powerbar",
+    "npm:@tmustier/pi-usage-extension",
+    "npm:@tmustier/pi-raw-paste",
+    "npm:@tintinweb/pi-tasks",
+    "npm:pi-interactive-shell",
+    "git:github.com/davebcn87/pi-autoresearch",
+    "npm:@tmustier/pi-ralph-wiggum",
+    "git:github.com/javierportillo/pi-hackerman@63b0a3ef2c7b14985ffeb6cac44614ba59cd5693",
+    // "npm:@firstpick/pi-themes-bundle",
+    "npm:@victor-software-house/pi-curated-themes"
+    // "npm:pi-terminal-theme"
+  ],
+  "defaultTools": ["+codemode"],
+  "llamaSettings": {
+    "servers": [
+      {
+        "url": "http://host.docker.internal:11444",
+        "id": "local",
+        "name": "LocalLLama"
+      }
+    ],
+    "reactToModelSelect": true,
+    "autoloadOnMessage": false,
+    "pollingTimeout": 60000,
+    "serverTimeout": 1000
+  },
+  "llamaServerUrl": "http://host.docker.internal:11444",
+  "quietStartup": true,
+  "enableInstallTelemetry": false,
+  "tuiMode": "regular",
+  "theme": "front-end-delight"
+}

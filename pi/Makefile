@@ -31,15 +31,15 @@ $(call add_docker_target,docker_omp)
 
 install:
 	PI_SUFFIX=""; [ "$(PI_CFG)" = "pi" ] || PI_SUFFIX="-$(PI_CFG)"; \
-		rsync -avh --exclude="node_modules/" --exclude="settings.tpl.json" \
+		rsync -avh --exclude="node_modules/" --exclude="settings.tpl.jsonc" \
 			--exclude="settings.json" \
 			"./config-$(PI_CFG)/" "$(HOME)/.config/pi-agent$$PI_SUFFIX/"; \
 	RUNTIME="$(HOME)/.config/pi-agent$$PI_SUFFIX/settings.json"; \
-	TEMPLATE="./config-$(PI_CFG)/settings.tpl.json"; \
+	TEMPLATE="./config-$(PI_CFG)/settings.tpl.jsonc"; \
 	if [ -f "$$RUNTIME" ]; then \
-		jq -s '.[0] * .[1]' "$$RUNTIME" "$$TEMPLATE" > "$$RUNTIME.tmp" && mv "$$RUNTIME.tmp" "$$RUNTIME"; \
+		sed '/^[[:space:]]*\/\//d' "$$TEMPLATE" | jq -s '.[0] * .[1]' "$$RUNTIME" - > "$$RUNTIME.tmp" && mv "$$RUNTIME.tmp" "$$RUNTIME"; \
 	else \
-		jq '.' "$$TEMPLATE" > "$$RUNTIME"; \
+		sed '/^[[:space:]]*\/\//d' | jq '.' > "$$RUNTIME"; \
 	fi; \
 	echo "PI_CFG=$(PI_CFG)" > "$(HOME)/.config/pi-agent-default.env"
 	ln -sf "$(abspath pi-agent.sh)" "$(HOME)/.local/bin/pi-agent.sh"
