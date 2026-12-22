@@ -10,13 +10,11 @@ import type { ExtensionAPI, SourceInfo, Theme } from "@earendil-works/pi-coding-
 import { type Component, truncateToWidth, type TUI, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { DefaultResourceLoader, getAgentDir } from "@earendil-works/pi-coding-agent";
 
-const CWD = process.cwd();
-
-function getResourceLoader(): Promise<DefaultResourceLoader | undefined> {
+function getResourceLoader(cwd: string): Promise<DefaultResourceLoader | undefined> {
 	let loaderPromise = (async () => {
 		try {
 			const loader = new DefaultResourceLoader({
-				cwd: CWD,
+				cwd,
 				agentDir: getAgentDir(),
 			});
 			await loader.reload();
@@ -80,13 +78,25 @@ export function extensions(loader: DefaultResourceLoader): string {
 		if (name == "index") { name = path.parse(parsed.dir).name }
 		return `${name}`;
 	};
-	return list.map((ex) => getExtName(ex.path, ex.sourceInfo)).join(", ");
+	const seen = new Set<string>();
+	return list
+		.filter((ex) => {
+			const info = ex.sourceInfo;
+			const source = info?.source ?? "";
+			if (!source.startsWith("npm:") && !source.startsWith("git:")) return true;
+			const key = `${source}\0${info?.scope ?? ""}`;
+			if (seen.has(key)) return false;
+			seen.add(key);
+			return true;
+		})
+		.map((ex) => getExtName(ex.path, ex.sourceInfo))
+		.join(", ");
 }
 
-export function gitInfo(): string {
+export function gitInfo(cwd = process.cwd()): string {
 	// stdio: ignore stdin & stderr so "fatal: not a git repository" never leaks
 	const opts: ExecSyncOptionsWithStringEncoding = {
-		cwd: CWD,
+		cwd,
 		encoding: "utf8",
 		timeout: 2000,
 		stdio: ["ignore", "pipe", "ignore"],
@@ -111,8 +121,8 @@ export function gitInfo(): string {
 	}
 }
 
-function cwdLine(): string {
-	return `${CWD} [${gitInfo()}]`;
+function cwdLine(cwd: string): string {
+	return `${cwd} [${gitInfo(cwd)}]`;
 }
 
 export function piVersion(): string {
@@ -131,12 +141,14 @@ class CustomHeader implements Component {
 	private tui: TUI;
 	private theme: Theme;
 	private loader: DefaultResourceLoader | undefined;
+	private cwd: string;
 	private _cachedLines: string[] | undefined;
 
-	constructor(tui: TUI, theme: Theme, loader: DefaultResourceLoader | undefined) {
+	constructor(tui: TUI, theme: Theme, loader: DefaultResourceLoader | undefined, cwd: string) {
 		this.tui = tui;
 		this.theme = theme;
 		this.loader = loader;
+		this.cwd = cwd;
 		this._cachedLines = undefined;
   	}
 
@@ -161,7 +173,7 @@ class CustomHeader implements Component {
 			lines.push(...wrapPadded(pad, infoLine("context", contextFiles(this.loader), this.theme), width));
 			lines.push(...wrapPadded(pad, infoLine("skills", skills(this.loader), this.theme), width));
 			lines.push(...wrapPadded(pad, infoLine("extensions", extensions(this.loader), this.theme), width));
-			lines.push(...wrapPadded(pad, infoLine("cwd", cwdLine(), this.theme), width));
+			lines.push(...wrapPadded(pad, infoLine("cwd", cwdLine(this.cwd), this.theme), width));
 		} else {
 			lines.push(...wrapPadded(pad, this.theme.fg("error",
 				"Could not obtain a resourceLoader instance!"), width));
@@ -175,10 +187,11 @@ export default function (pi: ExtensionAPI) {
 	// Set custom header immediately on load (if UI is available)
 	pi.on("session_start", async (_event, ctx) => {
 		if (ctx.mode !== "tui") return;
-		const loader = await getResourceLoader();
+		const cwd = ctx.cwd;
+		const loader = await getResourceLoader(cwd);
 		if (!loader) return;
 		ctx.ui.setHeader((tui, theme) => {
-			return new CustomHeader(tui, theme, loader);
+			return new CustomHeader(tui, theme, loader, cwd);
 		});
 	});
 }
