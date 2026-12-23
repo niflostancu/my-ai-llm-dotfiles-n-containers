@@ -1,0 +1,26 @@
+{
+  "replaceAlwaysActive": true,
+  "replaceNeverDefer": true,
+  "alwaysActive": [
+    "read",
+    "bash",
+    "edit",
+    "write",
+    "codemode",
+    "Agent",
+    "get_subagent_result",
+    "ffgrep",
+    "fffind"
+  ],
+  "neverDefer": [
+    "read",
+    "bash",
+    "edit",
+    "write",
+    "codemode",
+    "Agent",
+    "get_subagent_result",
+    "ffgrep",
+    "fffind"
+  ]
+}

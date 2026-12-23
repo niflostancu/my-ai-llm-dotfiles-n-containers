@@ -84,9 +84,14 @@
     // Moves a session or its fork family to another directory and relaunches Pi there
     "npm:pi-move-session",
     // /md exports the current branch, whole session, or last N turns to Markdown or clipboard
-    "npm:pi-md-export"
+    "npm:pi-md-export",
+    // LAST among tool-owning packages (required): defers every unpinned tool
+    // behind search_tools (deferred-tools.json pins the direct core set)
+    "npm:pi-deferred-context-engine"
   ],
+  // Keep codemode active; tool deferral is handled by pi-deferred-context-engine
   "defaultTools": ["+codemode"],
+
   "llamaSettings": {
     "servers": [
       {
