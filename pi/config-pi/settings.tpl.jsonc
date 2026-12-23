@@ -19,6 +19,8 @@
     "npm:pi-input-history",
     // Runs interactive CLIs in a TUI overlay with hands-free, dispatch and monitor modes
     // "npm:pi-interactive-shell",
+    // Visualizes context usage and lets you inspect its parts
+    "npm:pi-context-view",
 
     // --- Themes ---
     // Neon hacker-style color theme for the pi coding agent
