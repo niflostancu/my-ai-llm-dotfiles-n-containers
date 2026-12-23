@@ -1,5 +1,11 @@
 {
   "workflowToolExposure": "skill",
-  "toolDescriptionMode": "compact"
+  "toolDescriptionMode": "compact",
+  "maxConcurrent": 5,
+  "maxConcurrentForeground": 5,
+  "agentToolExposure": false,
+  "maxSubagentDepth": 0,
+  "worktreeIsolation": false,
+  "schedulingEnabled": false
 }
 
