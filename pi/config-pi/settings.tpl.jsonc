@@ -1,40 +1,88 @@
 {
   "packages": [
+    // --- UI & display ---
+    // Centralized global and per-project settings UI and helpers for pi extensions
     "npm:@juanibiapina/pi-extension-settings",
+    // Customizable terminal UI for editor, messages, thinking, tools, working line and footer
     "npm:pi-zentui",
+    // Wraps thinking blocks in a customizable background or bordered box with settings
     "npm:pi-thinking-box",
-    "npm:pi-input-history",
-    "npm:pi-llama-cpp",
-    "npm:@ff-labs/pi-fff",
-    "npm:pi-cymbal",
-    "npm:pi-move-session",
-    "npm:pi-md-export",
+    // Compact tool rendering with highlighted edit/write diffs, presets, and MCP-aware modes
     "npm:pi-tool-display",
-    "npm:pi-subagents",
-    "npm:@tintinweb/pi-subagents",
-    "npm:@getpipher/vision",
-    // Lazy PI
-    "git:github.com/DietrichGebert/ponytail",
-    "npm:pi-ask-user",
-    // "npm:pi-web-access",
-    // "git:github.com/VandeeFeng/pi-memory-md",
-    "npm:@devkade/pi-plan",
-    "npm:pi-simplify",
-    "npm:pi-add-dir",
-    "npm:pi-prompt-template-model",
-    "npm:@plannotator/pi-extension",
-    "npm:pi-slopchop",
+    // Powerline-style status bar with git, tokens, context, model and usage segments
     "npm:@juanibiapina/pi-powerbar",
+    // /usage dashboard showing cost, tokens and messages by provider/model over time ranges
     "npm:@tmustier/pi-usage-extension",
+    // Adds /paste to paste editable text instead of [paste #1 +21 lines] placeholders
     "npm:@tmustier/pi-raw-paste",
-    "npm:@tintinweb/pi-tasks",
+    // Persists last 100 prompts across sessions with Ctrl+R fuzzy reverse search
+    "npm:pi-input-history",
+    // Runs interactive CLIs in a TUI overlay with hands-free, dispatch and monitor modes
     "npm:pi-interactive-shell",
-    "git:github.com/davebcn87/pi-autoresearch",
-    "npm:@tmustier/pi-ralph-wiggum",
+
+    // --- Themes ---
+    // Neon hacker-style color theme for the pi coding agent
     "git:github.com/javierportillo/pi-hackerman@63b0a3ef2c7b14985ffeb6cac44614ba59cd5693",
+    // Bundle of familiar color themes for Pi such as Tokyo Night and Nord
     // "npm:@firstpick/pi-themes-bundle",
-    "npm:@victor-software-house/pi-curated-themes"
-    // "npm:pi-terminal-theme"
+    // Provides 65 curated dark terminal themes adapted to pi's 51-token theme model
+    "npm:@victor-software-house/pi-curated-themes",
+    // Provides terminal and terminal-tinted themes using your terminal's ANSI palette
+    // "npm:pi-terminal-theme",
+
+    // --- Models ---
+    // Connects pi to llama.cpp servers to discover, load, unload, and switch local models
+    "npm:pi-llama-cpp",
+    // Adds capability-aware describe_image tool and image paste/preview support to pi
+    "npm:@getpipher/vision",
+
+    // --- Code navigation ---
+    // Fast frecency-ranked ffgrep and fffind tools plus @-mention autocomplete for pi
+    "npm:@ff-labs/pi-fff",
+    // Adds Cymbal tools for indexed symbol, reference, impact and diff navigation
+    "npm:pi-cymbal",
+    // Adds external directories to a pi session, loading their AGENTS.md, CLAUDE.md and skills
+    "npm:pi-add-dir",
+
+    // --- Subagents & long-running ---
+    // Delegates tasks to child agents for scouting, review, implementation, and parallel work
+    // "npm:pi-subagents",
+    // Claude Code-style sub-agents and workflow orchestration for pi
+    "npm:@tintinweb/pi-subagents",
+    // Claude Code-style task tracking with dependencies, a live widget, and subagent execution
+    "npm:@tintinweb/pi-tasks",
+    // Runs arbitrarily long tasks in iterative loops without diluting model attention
+    "npm:@tmustier/pi-ralph-wiggum",
+    // Autonomous experiment loop that keeps improvements and reverts regressions
+    "git:github.com/davebcn87/pi-autoresearch",
+
+    // --- Planning & review ---
+    // Adds /plan read-only mode, approval-gated execution, and /todos progress tracking
+    "npm:@devkade/pi-plan",
+    // Adds model, skill and thinking frontmatter to prompt templates with auto-restore
+    "npm:pi-prompt-template-model",
+    // Adds an interactive ask_user tool for single/multi-select and freeform user decisions
+    "npm:pi-ask-user",
+    // Minimal-code skill urging the laziest necessary solution, plus review and audit commands
+    "git:github.com/DietrichGebert/ponytail",
+    // Reviews recently changed files for clarity, consistency, and maintainability
+    "npm:pi-simplify",
+    // Browser review surface for Pi plans, docs, and diffs with feedback sent to the agent
+    "npm:@plannotator/pi-extension",
+    // In-Pi terminal diff reviewer with FIX/DISCUSS line, file and change annotations
+    "npm:pi-slopchop",
+
+    // --- Web & memory ---
+    // Adds zero-config web search, content extraction, and video understanding
+    // "npm:pi-web-access",
+    // Git-backed markdown memory that persists context across pi sessions per project
+    // "git:github.com/VandeeFeng/pi-memory-md",
+
+    // --- Session ---
+    // Moves a session or its fork family to another directory and relaunches Pi there
+    "npm:pi-move-session",
+    // /md exports the current branch, whole session, or last N turns to Markdown or clipboard
+    "npm:pi-md-export"
   ],
   "defaultTools": ["+codemode"],
   "llamaSettings": {
