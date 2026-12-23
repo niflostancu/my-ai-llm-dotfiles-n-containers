@@ -30,7 +30,7 @@ if [ -n "$AGENT_UID" ]; then
 
 	# agent home must be writable by the runtime user (but do not cross mountpoints)
 	mkdir -p /home/agent
-	find /home/agent -xdev -exec chown "${AGENT_UID}:${AGENT_GID}" '{}' '+'
+	find /home/agent -xdev -writable -exec chown "${AGENT_UID}:${AGENT_GID}" '{}' '+'
 fi
 
 # the requested user must exist here (a devcontainer's remoteUser may not match

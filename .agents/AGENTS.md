@@ -42,7 +42,7 @@ Everything is **Debian-based**, **root-at-build / `agent`-at-runtime**, and
 | `pi/` | pi harness: Dockerfile, Makefile, `pi-agent.sh`, `devcontainer/harness.sh`, `config-*` |
 | `goose/` | goose harness: same shape, single variant |
 | `mcp-servers/` | addons (`*/install.sh`) and services (`*/compose.yml`) |
-| `engine/<name>/` | inference engines (`ENGINE` knob): Makefile + `<name>.compose.yml`; `llama.cpp/` = source-built vulkan/rocm/cuda + model presets, `strata/` = prebuilt ghcr images (cuda/rocm/sycl) |
+| `engine/<name>/` | inference engines (`ENGINE` knob): Makefile + `<name>.compose.yml`; `llama.cpp/` = source-built vulkan/rocm/cuda + model presets, `strata/` = prebuilt ghcr images (cuda/rocm/sycl), `ssh-forward/` = pseudo-engine forwarding a remote llama.cpp server via `ssh -N -L` |
 | `scripts/lint.sh` | shellcheck + YAML/JSON syntax (`make lint`) |
 | `_experiments/` | git-ignored scratch, never linted, not part of the stack |
 
@@ -198,6 +198,17 @@ tracked config never contains a secret key. Keep that property.
   `STRATA_ARGS` (space-separated) passes raw args to `strata launch` through
   `engine/strata/entrypoint.sh`; when set, the `CONTEXT`/`MODEL`/... settings
   env vars are bypassed (the stock entrypoint ignores positional args).
+- `engine/ssh-forward/` is a pseudo-engine: no image to build/pull (`make
+  docker_engine` only validates `SSH_FORWARD_TARGET`), the compose service runs
+  `ssh -N -L bind:local:remote:remote_port target` on `personal/ai-ag-base`
+  (openssh-client) with `network_mode: host`, so the port binds the host
+  directly and the service is not on `ai-agents-net`. Its `engine.mk` exports
+  `SSH_FORWARD_*` knobs (target, local/remote host+port defaulting to
+  `LLAMA_HOST_*`, user, ssh port, identity file, ssh dir mounted read-only at
+  `/home/agent/.ssh`, `ssh -o` options, raw extra args); `entrypoint.sh` builds
+  the `ssh` invocation from them. Key-only auth (BatchMode): the host's
+  `~/.ssh` must already authenticate to the target. `make logs` still works;
+  `make tool` is meaningless for this engine.
 
 ## Top-level make targets
 

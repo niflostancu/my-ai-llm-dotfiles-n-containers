@@ -1,0 +1,31 @@
+# SSH-forward pseudo-engine: forwards a llama.cpp server on a remote host to
+# a local port via `ssh -N -L` (see entrypoint.sh / engine.mk).
+# Loaded via `-f` from the repo root; `./entrypoint.sh` resolves against this
+# directory. network_mode: host, so the forward binds the host directly and
+# there is no `ports:` mapping and no ai-agents-net attachment.
+services:
+  ssh-forward:
+    container_name: ai-ssh-forward
+    # openssh-client ships in the base image; nothing to build or pull
+    image: ${SSH_FORWARD_IMAGE:-personal/ai-ag-base}
+    restart: unless-stopped
+    network_mode: host
+    # base entrypoint drops privileges to `agent` and runs this script
+    command: ["/usr/local/bin/ssh-forward.sh"]
+    environment:
+      AGENT_UID: "${SSH_FORWARD_AGENT_UID:-1000}"
+      AGENT_GID: "${SSH_FORWARD_AGENT_GID:-1000}"
+      SSH_FORWARD_TARGET: "${SSH_FORWARD_TARGET:-}"
+      SSH_FORWARD_LOCAL_BIND: "${SSH_FORWARD_LOCAL_BIND:-127.0.0.1}"
+      SSH_FORWARD_LOCAL_PORT: "${SSH_FORWARD_LOCAL_PORT:-11444}"
+      SSH_FORWARD_REMOTE_HOST: "${SSH_FORWARD_REMOTE_HOST:-localhost}"
+      SSH_FORWARD_REMOTE_PORT: "${SSH_FORWARD_REMOTE_PORT:-11444}"
+      SSH_FORWARD_USER: "${SSH_FORWARD_USER:-}"
+      SSH_FORWARD_PORT: "${SSH_FORWARD_PORT:-}"
+      SSH_FORWARD_IDENTITY_FILE: "${SSH_FORWARD_IDENTITY_FILE:-}"
+      SSH_FORWARD_OPTIONS: "${SSH_FORWARD_OPTIONS:-}"
+      SSH_FORWARD_EXTRA_ARGS: "${SSH_FORWARD_EXTRA_ARGS:-}"
+    volumes:
+      - ./engine/ssh-forward/ssh-forward.sh:/usr/local/bin/ssh-forward.sh:ro
+      # host keys/config for the target; keep read-only
+      - ${SSH_FORWARD_SSH_DIR:-${HOME:-/home/agent}/.ssh}:/home/agent/.ssh:ro

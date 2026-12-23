@@ -21,6 +21,10 @@ LLAMA_HOST_PORT = 11444
 LLAMA_HOST_MODELS_DIR = /var/ai/llama-models
 LLAMA_MODELS_PRESET = /etc/llamacpp/models.local.ini
 
+# SSH-forward pseudo-engine (ENGINE=ssh-forward): forwards a llama.cpp server
+# on a remote host to the local port via `ssh -N -L` (host network, base image).
+#SSH_FORWARD_TARGET = my-llm-server
+
 # Strata engine (ENGINE=strata): check out engine/strata/engine.mk
 #STRATA_MODELS_DIR = /var/ai/llama-models   # mounted read-only at /models
 #STRATA_MODEL_PATH = /models/<model>        # existing .gguf/.strata file or folder; empty = download
