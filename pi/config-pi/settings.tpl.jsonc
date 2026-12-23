@@ -10,7 +10,7 @@
     // Compact tool rendering with highlighted edit/write diffs, presets, and MCP-aware modes
     "npm:pi-tool-display",
     // Powerline-style status bar with git, tokens, context, model and usage segments
-    "npm:@juanibiapina/pi-powerbar",
+    // "npm:@juanibiapina/pi-powerbar",
     // /usage dashboard showing cost, tokens and messages by provider/model over time ranges
     "npm:@tmustier/pi-usage-extension",
     // Adds /paste to paste editable text instead of [paste #1 +21 lines] placeholders
@@ -18,7 +18,7 @@
     // Persists last 100 prompts across sessions with Ctrl+R fuzzy reverse search
     "npm:pi-input-history",
     // Runs interactive CLIs in a TUI overlay with hands-free, dispatch and monitor modes
-    "npm:pi-interactive-shell",
+    // "npm:pi-interactive-shell",
 
     // --- Themes ---
     // Neon hacker-style color theme for the pi coding agent
@@ -40,12 +40,12 @@
     // Fast frecency-ranked ffgrep and fffind tools plus @-mention autocomplete for pi
     "npm:@ff-labs/pi-fff",
     // Adds Cymbal tools for indexed symbol, reference, impact and diff navigation
-    "npm:pi-cymbal",
+    // "npm:pi-cymbal",
     // Adds external directories to a pi session, loading their AGENTS.md, CLAUDE.md and skills
     "npm:pi-add-dir",
 
     // --- Subagents & long-running ---
-    // Delegates tasks to child agents for scouting, review, implementation, and parallel work
+    // Delegates tasks to child agents for scout/review/impl (disabled: too tightly-coupled)
     // "npm:pi-subagents",
     // Claude Code-style sub-agents and workflow orchestration for pi
     "npm:@tintinweb/pi-subagents",
