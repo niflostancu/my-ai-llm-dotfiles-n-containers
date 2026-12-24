@@ -36,7 +36,9 @@ Run ${agent_name} in a Docker container.
 Options:
   --name <name>      Container/project name (default: derived from working directory)
   --cmd              Remaining arguments are the full command (default: ${agent_cmd[0]:-})
-  -v, --volume <v>   Extra Docker volume, same syntax as docker CLI (source:target[:mode])
+  -v, --volume <v>   Extra volume via docker_add_volume: bare host path maps
+                     like agent_volumes (~ -> /home/<user>, else 1:1), or
+                     source:target[:mode] as with the docker CLI
   --sudo             Allow sudo inside the container
   --root-shell       Use the root shell
   -h, --help         Show this help
@@ -75,7 +77,9 @@ agent_run() {
 		-h | --help) agent_usage_; exit 0 ;;
 		--name) NAME="$2"; shift 2 ;;
 		--cmd) cmd_args=(); shift ;;
-		-v | --volume) DOCKER_ARGS+=(-v "$2"); shift 2 ;;
+		-v | --volume)
+			[[ -n ${2:-} ]] || { echo "$(basename "$0"): -v/--volume requires an argument" >&2; exit 2; }
+			docker_add_volume_arg "$2"; shift 2 ;;
 		--sudo) SUDO=1; shift ;;
 		--root-shell) cmd_args=(--root-shell); shift ;;
 		-- | *)

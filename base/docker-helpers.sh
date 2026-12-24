@@ -67,3 +67,32 @@ function docker_add_volume() {
     DOCKER_ARGS+=(-v "${hostpath}:${vol}${flags:+":$flags"}")
 }
 
+# Add a -v/--volume spec via docker_add_volume, keeping the docker CLI syntax:
+# bare host path -> docker_add_volume "$spec" (~ -> /home/<user>, else 1:1);
+# source:target[:flags] -> docker_add_volume source target flags for path
+# sources. Named volumes (no slash) and file sources pass through raw:
+# docker_add_volume's mkdir -p / chown must not touch them.
+function docker_add_volume_arg() {
+	local spec="$1" host vol="" flags="" rest
+	if [[ "$spec" == *:* ]]; then
+		host=${spec%%:*}
+		rest=${spec#*:}
+		vol=${rest%%:*}
+		[[ "$rest" == *:* ]] && flags=${rest#*:}
+	else
+		host=$spec
+	fi
+	# the shell only expands ~ at word start; accept a quoted one too
+	# shellcheck disable=SC2088 # quoted on purpose: match a literal ~
+	case "$host" in
+	    "~") host=$HOME ;;
+	    "~/"*) host=$HOME/${host:2} ;;  # ${host#~/} would tilde-expand the pattern itself
+	esac
+	case "$host" in
+	    */*) [[ "$host" != /* ]] && host="$PWD/$host" ;;
+	    *) DOCKER_ARGS+=(-v "$spec"); return ;;
+	esac
+	[[ -e "$host" && ! -d "$host" ]] && { DOCKER_ARGS+=(-v "$spec"); return; }
+	docker_add_volume "$host" "$vol" "$flags"
+}
+
