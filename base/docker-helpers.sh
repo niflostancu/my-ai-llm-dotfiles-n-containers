@@ -70,8 +70,9 @@ function docker_add_volume() {
 # Add a -v/--volume spec via docker_add_volume, keeping the docker CLI syntax:
 # bare host path -> docker_add_volume "$spec" (~ -> /home/<user>, else 1:1);
 # source:target[:flags] -> docker_add_volume source target flags for path
-# sources. Named volumes (no slash) and file sources pass through raw:
-# docker_add_volume's mkdir -p / chown must not touch them.
+# sources; target % copies the exact host path, like the 1:1 WORKDIR mount.
+# Named volumes (no slash) pass through raw; docker_add_volume's mkdir -p /
+# chown must not touch them. (Repeatable: one -v per volume.)
 function docker_add_volume_arg() {
 	local spec="$1" host vol="" flags="" rest
 	if [[ "$spec" == *:* ]]; then
@@ -92,7 +93,10 @@ function docker_add_volume_arg() {
 	    */*) [[ "$host" != /* ]] && host="$PWD/$host" ;;
 	    *) DOCKER_ARGS+=(-v "$spec"); return ;;
 	esac
-	[[ -e "$host" && ! -d "$host" ]] && { DOCKER_ARGS+=(-v "$spec"); return; }
+	# % = copy the host path verbatim (~/Documents/x -> /home/<host-user>/Documents/x)
+	[[ "$vol" == "%" ]] && vol="$host"
+	[[ -e "$host" && ! -d "$host" ]] && {
+	    DOCKER_ARGS+=(-v "${host}:${vol}${flags:+":$flags"}"); return; }
 	docker_add_volume "$host" "$vol" "$flags"
 }
 

@@ -36,9 +36,10 @@ Run ${agent_name} in a Docker container.
 Options:
   --name <name>      Container/project name (default: derived from working directory)
   --cmd              Remaining arguments are the full command (default: ${agent_cmd[0]:-})
-  -v, --volume <v>   Extra volume via docker_add_volume: bare host path maps
-                     like agent_volumes (~ -> /home/<user>, else 1:1), or
-                     source:target[:mode] as with the docker CLI
+  -v, --volume <v>   Extra volume via docker_add_volume (repeatable): bare
+                     host path maps like agent_volumes (~ -> /home/<user>, else
+                     1:1), source:target[:mode] as with the docker CLI, or
+                     target % to copy the exact host path (like the workdir)
   --sudo             Allow sudo inside the container
   --root-shell       Use the root shell
   -h, --help         Show this help
