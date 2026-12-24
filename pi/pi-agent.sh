@@ -25,11 +25,13 @@ agent_home=${PI_AGENT_HOME:-"$HOME/.config/${PI_AGENT_DIR}"}
 agent_volumes=(
 	"$agent_home"
 	"${PI_AGENT_SHARE:-"$HOME/.local/share/${PI_AGENT_DIR}"}"
+	"${PI_AGENT_CACHE:-"$HOME/.cache/${PI_AGENT_DIR}"}"
 )
 agent_usage=(
 	"  PI_CFG             Config variant: pi / omp (default: pi)"
 	"  DOCKER_PI_IMAGE    Docker image to run (default: $agent_image)"
 )
+mkdir -p "$HOME/.cache/${PI_AGENT_DIR}"
 case "$PI_CFG" in
 omp) agent_cmd=(omp) ;;
 *) agent_cmd=(pi) ;;
@@ -41,6 +43,8 @@ agent_setup() {
 	declare -ag agent_env
 	dc_agent_setup pi "$agent_image" "$PI_CFG"
 	agent_env=(
+		# optimize startup: share Node/jiti cache ($TMPDIR)
+		"TMPDIR=/home/${DOCKER_USERNAME}/.cache/${PI_AGENT_DIR}/tmp"
 		"PI_CODING_AGENT_DIR=/home/${DOCKER_USERNAME}/.config/pi-agent${_PI_SUFFIX}"
 		"PI_CODING_AGENT_SESSION_DIR=/home/${DOCKER_USERNAME}/.local/share/pi-agent${_PI_SUFFIX}/sessions"
 	)
