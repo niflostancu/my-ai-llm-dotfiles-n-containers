@@ -61,8 +61,8 @@ EOF
 agent_run() {
 	local cmd_args=("${agent_cmd[@]}") cmd_name e v
 
-	# project name from the working directory (falls back to a fixed name when
-	# the project lives outside $HOME, where get_project_name gives up)
+	# project name from the working directory (falls back to "unknown" for
+	# $HOME itself or /, where get_project_name gives up)
 	WORKDIR=$PWD
 	NAME=$(get_project_name "$WORKDIR") || NAME=unknown
 
@@ -93,7 +93,7 @@ agent_run() {
 
 	cmd_name=${cmd_args[0]:-unknown}
 	DOCKER_ARGS+=(
-		-i --name "${agent_name}-${NAME}-${cmd_name}" --rm
+		-i --name "ai-ag-${agent_name}-${NAME}-${cmd_name}" --rm
 		# run tini as PID 1 (agents spawn lots of children)
 		--init
 		# prevent accidental DoS

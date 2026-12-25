@@ -4,14 +4,6 @@
 # container-side user name (mapped to the host UID/GID by docker_add_volume)
 DOCKER_USERNAME=${DOCKER_USERNAME:-agent}
 
-declare -ag PROJECT_ROOT_NAMES=(
-    ".git" ".svn" ".hg" ".bzr" "Makefile"
-    "Cargo.toml" "package.json" "go.mod"
-    "pyproject.toml" "setup.py" "requirements.txt"
-    "composer.json" "Gemfile" "CMakeLists.txt"
-    "pom.xml" "build.gradle" "build.sbt"
-)
-
 # returns 0 if $1 is inside $HOME
 function is_inside_home() {
     case "$1" in
@@ -20,33 +12,39 @@ function is_inside_home() {
     return 1
 }
 
-# returns 0 if the given directory is a project root
-function is_project_root() {
-    for n in "${PROJECT_ROOT_NAMES[@]}"; do
-        if [[ -e "$1/$n" ]]; then return 0; fi
-    done
-    return 1
-}
-
-# extracts the project name from current working directory
+# Project name from the cwd path: dash-separated slugs of the last 3 path
+# components, each truncated to 7 chars. $HOME is stripped when the path is
+# inside it; outside $HOME the absolute path is used (root stripped).
+#   ~/Didactic/ISC/vm  -> didacti-isc-vm
+#   ~/work/myproj      -> work-myproj
+#   /opt/a/proj        -> opt-a-proj (last 3 absolute components)
+# Returns 1 for $HOME itself, /, or non-absolute paths (caller falls back to
+# "unknown").
 function get_project_name() {
-    local dir="${1:-$PWD}"
-    # walk up to the project root
-    while [[ -n $dir && $dir != / ]] && is_inside_home "$dir" && ! is_project_root "$dir"; do
-        dir=$(dirname "$dir")
+    local dir="${1:-$PWD}" rel part slug
+    dir=${dir%/}
+    [[ -z "$dir" || "$dir" == "$HOME" ]] && return 1
+    case "$dir" in
+        "$HOME"/*) rel=${dir#"$HOME"/} ;;
+        /*) rel=${dir#/} ;;
+        *) return 1 ;;
+    esac
+    local IFS=/
+    local -a parts=()
+    read -r -a parts <<< "$rel"
+    local start=0
+    (( ${#parts[@]} > 3 )) && start=$(( ${#parts[@]} - 3 ))
+    local -a out=()
+    for part in "${parts[@]:$start}"; do
+        slug=$(printf '%s' "$part" | tr '[:upper:]' '[:lower:]' |
+            sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')
+        slug=${slug:0:7}
+        slug=${slug%-}
+        [[ -n "$slug" ]] && out+=("$slug")
     done
-    [[ $dir == '/' ]] && return 1
-    local base sub
-    base=$(basename "$dir")
-    sub=$(realpath -q --relative-to="$dir" "$PWD")
-    # strip leading './'
-    sub=${sub#./}
-    if [[ -n "$sub" && "$sub" != "." ]]; then
-        sub=${sub//\//_}
-        echo "${base}_${sub}"
-    else
-        echo "$base"
-    fi
+    (( ${#out[@]} )) || return 1
+    local IFS=-
+    printf '%s\n' "${out[*]}"
 }
 
 function docker_add_volume() {
