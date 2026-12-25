@@ -1,0 +1,87 @@
+#!/bin/bash
+state="$STUB_DIR"
+echo "DOCKER: $*" >>"$STUB_DIR/log"
+args=("$@")
+if [[ "$1" == "exec" ]]; then
+	if [[ "$*" == *"/usr/local/bin/agent-entrypoint.sh"* ]]; then
+		echo "AGENT_EXEC: $*" >>"$STUB_DIR/log"
+		exit "${TEST_EXEC_STATUS:-0}"
+	fi
+	if [[ "$*" == *"/bin/sh"* ]]; then exec /bin/sh; fi
+	exit 0
+fi
+case "$*" in
+	*"compose version --short"*) echo "2.39.0"; exit 0 ;;
+	*"buildx version"*) echo "github.com/docker/buildx v0.20.0"; exit 0 ;;
+	*"version --format"*) echo "28.0.0"; exit 0 ;;
+	*"--version"*) echo "Docker version 28.0.0"; exit 0 ;;
+esac
+if [[ "$1" == "compose" ]]; then
+	proj=""
+	for ((i = 1; i < ${#args[@]}; i++)); do
+		case "${args[i]}" in
+			--project-name|-p) proj="${args[i+1]}" ;;
+		esac
+	done
+	[[ -n "$proj" ]] && printf '%s\n' "$proj" >"$state/compose_project"
+fi
+if [[ "$1" == "events" ]]; then
+	for _ in $(seq 1 200); do
+		if [[ -f "$state/compose_project" ]]; then
+			printf '{"status":"start","Actor":{"Attributes":{"com.docker.compose.project":"%s","com.docker.compose.service":"dev"}}}\n' "$(cat "$state/compose_project")"
+			break
+		fi
+		if [[ -f "$state/labels" ]]; then
+			cat "$state/labels"
+			break
+		fi
+		sleep 0.02
+	done
+	sleep 0.2
+	exit 0
+fi
+if [[ "$*" == *"compose"* && "$*" == *" config"* ]]; then
+	out=(); i=0
+	while (( i < ${#args[@]} )); do
+		if [[ "${args[i]}" == "compose" ]]; then out=("${args[@]:i+1}"); break; fi
+		i=$((i + 1))
+	done
+	exec python3 "$STUB_DIR/compose_config.py" "${out[@]}"
+fi
+if [[ "$1" == "run" ]]; then
+	: >"$state/created"
+	for ((i = 1; i < ${#args[@]}; i++)); do
+		if [[ "${args[i]}" == "-l" ]]; then
+			kv="${args[i+1]}"
+			case "$kv" in
+				devcontainer.local_folder=*)
+					lf="${kv#devcontainer.local_folder=}" ;;
+				devcontainer.config_file=*)
+					cf="${kv#devcontainer.config_file=}" ;;
+			esac
+		fi
+	done
+	printf '{"status":"start","Actor":{"Attributes":{"devcontainer.local_folder":"%s","devcontainer.config_file":"%s"}}}\n' \
+		"${lf:-}" "${cf:-}" >"$state/labels"
+	while [[ -f "$state/created" ]]; do sleep 0.05; done
+	exit 0
+fi
+if [[ "$*" == *" up -d"* ]]; then : >"$state/created"; exit 0; fi
+if [[ "$1" == "rm" && "$2" == "-f" ]]; then rm -f "$state/created"; exit 0; fi
+if [[ "$1" == "ps" ]]; then
+	[[ -f "$state/created" ]] && echo cid123
+	exit 0
+fi
+if [[ "$1" == "inspect" && "$2" == "--type" && "$3" == "image" ]]; then
+	echo '[{"Id":"sha256:img","Config":{"Entrypoint":null,"Cmd":["bash"],"Env":["PATH=/usr/bin:/bin"],"Labels":{}}}]'
+	exit 0
+fi
+if [[ "$1" == "inspect" || ( "$1" == "container" && "$2" == "inspect" ) ]]; then
+	cat <<'JSON'
+[{"Id":"cid123","Name":"/dev","State":{"Status":"running","Running":true},
+ "Config":{"Image":"sha256:img","Labels":{"devcontainer.local_folder":"/tmp","devcontainer.config_file":"/tmp/dc.json"},"Entrypoint":["/bin/sh","-c","while sleep 1; do :; done"],"Cmd":["-"],"Env":["PATH=/usr/bin:/bin"],"User":"","WorkingDir":"/workspace"},
+ "Mounts":[],"NetworkSettings":{"Networks":{"default":{"IPAddress":"172.17.0.2"}}},"Platform":"linux"}]
+JSON
+	exit 0
+fi
+exit 0

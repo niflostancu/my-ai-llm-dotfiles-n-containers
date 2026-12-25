@@ -1,0 +1,4 @@
+{
+	"image": "debian:trixie-slim",
+	"runArgs": ["--device", "/dev/kvm"]
+}

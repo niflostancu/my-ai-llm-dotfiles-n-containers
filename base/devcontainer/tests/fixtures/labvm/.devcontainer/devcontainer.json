@@ -1,0 +1,12 @@
+{
+	"name": "labvm-framework-dev",
+	"dockerComposeFile": "docker-compose.yml",
+	"service": "dev",
+	"workspaceFolder": "/workspace",
+	"customizations": {
+		"vscode": {
+			"extensions": ["hashicorp.packer"]
+		}
+	},
+	"postCreateCommand": "packer version && qemu-system-x86_64 --version | head -1 && (test -r /dev/kvm && test -w /dev/kvm && echo 'KVM: OK' || echo 'KVM: MISSING (TCG emulation, slow)')"
+}
