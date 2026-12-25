@@ -255,6 +255,10 @@ tracked config never contains a secret key. Keep that property.
   `DC_AGENT_IMAGE_NAME`) instead of upstream `vsc-<basename>-<hash>`. Upstream
   version/checksum pins in `build.sh`; bump there and keep the patch assertions
   working.
+- Concurrent runs from the same project must use distinct `--name` values:
+  the runner refuses to start when a running container already uses the
+  derived compose project / container name (instead of letting upstream
+  replace it), and points at `--name <other>` in the error.
 - Devcontainer runs are ephemeral: containers are removed after the agent
   exits (`AGENT_DEVCONTAINER_KEEP=1` keeps them). Compose project names are
   prefixed (`<wrapper>-<NAME>`) so cleanup cannot touch a user's own compose

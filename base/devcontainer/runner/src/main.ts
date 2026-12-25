@@ -81,7 +81,8 @@ function usage() {
 		`Run ${name} in a container (devcontainer project).`,
 		'',
 		'Options:',
-		'  --name <name>      Container/project name (default: derived from working directory)',
+		'  --name <name>      Container/project name (default: derived from working directory;',
+		'                     use a distinct name to run concurrent instances)',
 		`  --cmd              Remaining arguments are the full command (default: ${cmd[0] || ''})`,
 		'  -v, --volume <v>   Extra volume (repeatable): bare host path maps like',
 		'                     agent_volumes (~ -> /home/<user>, else 1:1),',
@@ -450,6 +451,17 @@ function cleanupContainer(id: string) {
 	docker(['rm', '-f', id], { capture: true, ignoreErrors: true });
 }
 
+function runningIds(filters: string[]): string[] {
+	const args = ['ps', '-q'];
+	for (const f of filters) args.push('--filter', f);
+	return docker(args, { capture: true, ignoreErrors: true }).split(/\s+/).filter(Boolean);
+}
+
+function dieNameInUse(what: string, name: string, ids: string[]): never {
+	console.error(`${WRAPPER_NAME}: ${what} is already in use by a running instance (${ids.join(', ')})`); console.error(`${WRAPPER_NAME}: refusing to replace it; re-run with a distinct name, e.g. ${WRAPPER_NAME} --name ${name}-2 ...`);
+	process.exit(1);
+}
+
 const ENV_FILE_IN_CONTAINER = '/tmp/agent-entrypoint.env';
 
 function shellQuote(s: string): string {
@@ -459,6 +471,9 @@ function shellQuote(s: string): string {
 // Write a shell-sourceable env file (mounted read-only-ish into the container)
 // so --env-file secrets never appear in `docker exec` argv.
 function writeExecEnvFile(file: string, entries: [string, string][]): boolean {
+	// Docker/Compose can create a directory at a missing bind-mount source; clear
+	// any stale path (e.g. from an interrupted run or old cleanup bug).
+	fs.rmSync(file, { recursive: true, force: true });
 	const seen = new Map<string, string>();
 	for (const [k, v] of entries) {
 		if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)) {
@@ -555,6 +570,19 @@ async function main() {
 	const projectName = sanitizeProjectName(namePrefix(parsed.name));
 	// compose containers get their name from the compose project prefix
 	const containerName = isCompose ? undefined : containerNameFor(parsed.name, parsed.cmd);
+	// Refuse to replace a running instance sharing the same compose project or
+	// container name; upstream launch() would otherwise remove it. Check before
+	// writing cache files so a second invocation cannot touch the first.
+	if (process.env.DC_AGENT_DRY_RUN !== '1') {
+		if (isCompose) {
+			const running = runningIds([`label=com.docker.compose.project=${projectName}`]);
+			if (running.length) dieNameInUse(`compose project "${projectName}"`, parsed.name, running);
+		} else {
+			const running = runningIds([`name=^/${containerName}$`]);
+			if (running.length) dieNameInUse(`container "${containerName}"`, parsed.name, running);
+		}
+	}
+
 	const persistDir = path.join(CACHE, 'projects', `${harness}-${parsed.name}-${crypto
 		.createHash('sha256').update(WORKDIR).digest('hex').slice(0, 10)}`);
 	fs.rmSync(path.join(persistDir, 'docker-compose'), { recursive: true, force: true });
@@ -742,7 +770,7 @@ async function main() {
 	} finally {
 		await Promise.all(disposables.map(d => d?.()));
 		if (!KEEP) {
-			if (isCompose) cleanupCompose(sanitizeProjectName(`${WRAPPER_NAME}-${parsed.name}`));
+			if (isCompose) cleanupCompose(projectName);
 			else if (containerId) cleanupContainer(containerId);
 			if (hasEnvFile) fs.rmSync(envHostFile, { force: true });
 		} else {

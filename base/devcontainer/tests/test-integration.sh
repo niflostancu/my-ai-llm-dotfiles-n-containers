@@ -70,6 +70,33 @@ grep -q 'AGENT_EXEC: .*agent-entrypoint.sh.* pi --version' "$tmp/state/log" \
 	|| fail "plain agent exec not invoked"
 grep -q 'DOCKER: rm -f cid123' "$tmp/state/log" || fail "plain container not cleaned up"
 
+# a second instance on the same compose project must fail without touching the first
+: >"$tmp/state/log"
+: >"$tmp/state/created"
+set +e
+run_wrapper labvm -- pi --version >/dev/null 2>"$tmp/w.busy.err"
+status=$?
+set -e
+[[ $status -ne 0 ]] || fail "second compose instance should fail"
+grep -q 'already in use' "$tmp/w.busy.err" || fail "busy error missing"
+grep -q -- '--name' "$tmp/w.busy.err" || fail "busy error should suggest --name"
+if grep -q 'DOCKER: rm\|DOCKER: compose .* up\|AGENT_EXEC' "$tmp/state/log"; then
+	fail "busy run touched the existing instance"
+fi
+rm -f "$tmp/state/created" "$tmp/state/labels" "$tmp/state/compose_project"
+
+# stale directory at the env-file path (Docker-created bind source) is replaced
+lab_hash=$(printf '%s' "$fixtures/labvm" | sha256sum | cut -c1-10)
+env_host="$tmp/cache/ai-agent/devcontainer-runner/projects/pi-stubbed-$lab_hash/agent-entrypoint.env"
+mkdir -p "$env_host"
+: >"$tmp/state/log"
+rm -f "$tmp/state/created" "$tmp/state/labels" "$tmp/state/compose_project"
+run_wrapper labvm -- pi --version >/dev/null 2>"$tmp/w.err.stale" || {
+	cat "$tmp/w.err.stale" >&2
+	fail "stale env-file directory broke the run"
+}
+[[ -d "$env_host" ]] && fail "stale env-file directory was not replaced"
+
 # DEBUG=1 enables the verbose devcontainer log
 : >"$tmp/state/log"
 rm -f "$tmp/state/created" "$tmp/state/labels" "$tmp/state/compose_project"
