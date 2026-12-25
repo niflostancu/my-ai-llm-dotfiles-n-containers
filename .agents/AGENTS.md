@@ -36,7 +36,8 @@ Everything is **Debian-based**, **root-at-build / `agent`-at-runtime**, and
 | `base/scripts/ct-set-agent-uid.sh` | maps `AGENT_UID`/`AGENT_GID`/`AGENT_USER`, optional sudo |
 | `base/agent-run.sh` | shared `docker run` driver sourced by every wrapper |
 | `base/docker-helpers.sh` | volume mapping, project-name derivation, `DOCKER_USERNAME` |
-| `base/devcontainer/run.sh` | `dc_agent_setup`: build a project's `.devcontainer` with the feature |
+| `base/devcontainer/run.sh` | `dc_agent_setup`: detect a project's `.devcontainer` (opt-out via `AGENT_DEVCONTAINER=0`), resolve `remoteUser` |
+| `base/devcontainer/runner/` | TS devcontainer runner: bundles pinned `devcontainers/cli` source (programmatic `launch()`), handles Dockerfile + compose projects; built on demand into `~/.cache/ai-agent/devcontainer-runner/` |
 | `base/devcontainer/feature/` | the actual devcontainer feature (install.sh + metadata) |
 | `base/_docker_lib.mk` | `add_docker_target` / buildx macros used by every Makefile |
 | `pi/` | pi harness: Dockerfile, Makefile, `pi-agent.sh`, `devcontainer/harness.sh`, `config-*` |
@@ -241,12 +242,38 @@ tracked config never contains a secret key. Keep that property.
 - The devcontainer path always installs **all** addons (the feature loops over
   `mcp-addons/*/`).
 - Devcontainer builds are Debian-only; `install-base.sh` aborts without `apt-get`.
-- Project `.devcontainer/devcontainer.json` is JSONC: only **full-line** `//`
-  comments are stripped (`sed '/^[[:space:]]*\/\//d'`), so don't use trailing
-  comments.
-- `dc_agent_setup` rewrites the image tag to `<prefix>/ai-ag-<harness>-<NAME>`,
-  so devcontainer builds are per-project (cache in
-  `${XDG_CACHE_HOME:-$HOME/.cache}/ai-agent/`).
+- Devcontainer projects are run by `base/devcontainer/runner/` (TS, bundled
+  with a pinned `devcontainers/cli` source tarball fetched by `curl` + sha256;
+  first build also needs `npm`, registry packages only). It uses upstream
+  `launch()` for image/Dockerfile **and** `dockerComposeFile` projects
+  (multi-container compose included), overlaying our feature + agent env into a
+  config in the cache; the real project is never copied or modified.
+- The runner has two small build-time source patches (`build.mjs`): local
+  devcontainer features may be an absolute path (our feature dir lives in the
+  cache, not in the project's `.devcontainer/`), and the built image is named
+  `<image-prefix>/ai-ag-<harness>-<NAME>` (old scheme, from
+  `DC_AGENT_IMAGE_NAME`) instead of upstream `vsc-<basename>-<hash>`. Upstream
+  version/checksum pins in `build.sh`; bump there and keep the patch assertions
+  working.
+- Devcontainer runs are ephemeral: containers are removed after the agent
+  exits (`AGENT_DEVCONTAINER_KEEP=1` keeps them). Compose project names are
+  prefixed (`<wrapper>-<NAME>`) so cleanup cannot touch a user's own compose
+  stack. Lifecycle `postCreateCommand`-style hooks are skipped by default
+  (`AGENT_DEVCONTAINER_POST_CREATE=1` enables them).
 - `AGENT_DEVCONTAINER=0` (legacy: `PI_DEVCONTAINER=0`) opts out of the
-  `.devcontainer` build and uses the stock image.
+  `.devcontainer` path and uses the stock image.
+- Project/container/image names come from the cwd path: last 3 path
+  components, lowercased, dash-joined, each truncated to 7 chars
+  (`~/Didactic/ISC/vm` → `didacti-isc-vm`, `~/work/myproj` → `work-myproj`,
+  `/opt/a/proj` → `opt-a-proj`). `$HOME` is stripped when inside it; outside
+  `$HOME` the absolute path is used. The `ai-ag-<wrapper>-<slug>` prefix is
+  used for the container name (non-dev + single-container devcontainer), the
+  compose project (`name:` in `agent-compose.yml`, which prefixes all
+  compose-generated containers/volumes/networks; no hardcoded names) and the
+  devcontainer image (`personal/ai-ag-<wrapper>-<slug>`). `$HOME` itself / `/`
+  fall back to `unknown` (pass `--name`). Implemented in
+  `base/docker-helpers.sh` (bash) and the runner's `getProjectName()` — keep
+  them in sync.
+- `run.sh` (remoteUser lookup) still strips only full-line `//` JSONC comments
+  via `sed`; the runner parses full JSONC with `jsonc-parser`.
 - Images are built locally; there is no registry to pull from.

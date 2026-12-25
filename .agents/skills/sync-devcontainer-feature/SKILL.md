@@ -14,29 +14,48 @@ in one place, the other must still work.
 `dc_agent_setup <harness> "$agent_image" [variant]` in
 `base/devcontainer/run.sh`:
 
-1. If `${WORKDIR}/.devcontainer/devcontainer.json` is missing, or
-   `AGENT_DEVCONTAINER=0` (legacy `PI_DEVCONTAINER`), do nothing → stock image.
-2. Stage into `${XDG_CACHE_HOME:-$HOME/.cache}/ai-agent/<harness>-<dirname>-<sha10>/`:
-   - `rsync -a "$workdir/"` (the **whole** project; the devcontainer build may
-     COPY from it),
-   - `.devcontainer/agent/` ← `base/devcontainer/feature/*`,
-   - `.devcontainer/agent/scripts/` ← `base/scripts/*`,
-   - `.devcontainer/agent/harness.sh` ← `<harness>/devcontainer/harness.sh`,
-   - `.devcontainer/agent/mcp-addons/<name>/` ← every `mcp-servers/*/` with an
-     `install.sh`,
-   - `.devcontainer/agent/BASE_IMAGE_ID` ← the base image's docker ID (from
-     `.image`) or a hash of `.build.dockerfile`, so a rebuilt base invalidates
-     the layer cache (BuildKit won't re-resolve a moved tag).
-3. Rewrite `.devcontainer/devcontainer.json`, merging
-   `.features["./agent"] = {variant: <variant>}` (variant defaults to the
-   harness name; pi passes `PI_CFG`).
-4. `devcontainer build --workspace-folder <stage> --image-name <prefix>/ai-ag-<harness>-<NAME>`.
-5. Point the run at that image, force `--entrypoint /usr/local/bin/agent-entrypoint.sh
-   --user root`, forward the image's original entrypoint in
-   `AGENT_ORIG_ENTRYPOINT`, append the project's `runArgs`/`mounts`, and map
-   `remoteUser` → `AGENT_USER`.
+1. If `${WORKDIR}/.devcontainer/devcontainer.json` (or `${WORKDIR}/.devcontainer.json`)
+   is missing, or `AGENT_DEVCONTAINER=0` (legacy `PI_DEVCONTAINER`), do nothing
+   → stock image via `docker run`.
+2. Otherwise `dc_agent_setup` sets `AGENT_DEVCONTAINER_ACTIVE` +
+   `AGENT_DEVCONTAINER_HARNESS`/`_VARIANT` and resolves `remoteUser` →
+   `DOCKER_USERNAME` (so wrappers can build container-side paths).
+3. `agent_run` (after `agent_setup`) exports the wrapper config as
+   `DC_AGENT_*` env (arrays as JSON via `jq`) and `exec`s
+   `base/devcontainer/runner/run.sh "$@"` — the runner parses the **same**
+   flags/env as the non-dev path.
+4. `runner/run.sh` → `build.sh` builds `runner.cjs` into
+   `${XDG_CACHE_HOME:-$HOME/.cache}/ai-agent/devcontainer-runner/` (once per
+   source stamp). It downloads the pinned `devcontainers/cli` release tarball
+   with `curl` (sha256-verified), runs `npm ci` (registry packages only:
+   esbuild + upstream runtime deps), extracts the source into the build dir,
+   and bundles with esbuild; then runs `node runner.cjs`.
+5. `runner/src/main.ts`:
+   - assembles the Feature dir in `.../features/<harness>-<hash>/` (`feature/*`,
+     `scripts/`, `harness.sh`, `mcp-addons/<name>/` for every `mcp-servers/*/`
+     with an `install.sh`) — content-hashed, no project copy;
+   - writes an overlay `devcontainer.json` into
+     `.../projects/<harness>-<NAME>-<hash>/` (absolute real compose/workspace
+     paths, `containerUser: root`, `containerEnv` AGENT_UID/GID/USER/SUDO/HOME,
+     `runArgs` network/add-host/memory/cpus/init for single-container,
+     `workspaceFolder=WORKDIR` + `workspaceMount` for single, a generated
+     `agent-compose.yml` with `extra_hosts`/`mem_limit`/`cpus`/`init` appended
+     to `dockerComposeFile` for compose);
+   - writes a shell-quoted `agent-entrypoint.env` (agent_env + `--env-file`)
+     mounted into the container so secrets never appear in `docker exec` argv;
+   - calls the bundled devcontainers/cli programmatic
+     `launch({ workspaceFolder, overrideConfigFile, additionalFeatures: {<featureDir>: {variant}}, additionalMounts, ... })`:
+     upstream builds/extends the image (single or compose services) and starts
+     the containers, applying the feature `entrypoint`, mounts, env and labels;
+   - for compose: `docker network connect ai-agents-net <containerId>`;
+   - runs the agent via `docker exec -i [-t] -u root -w "$WORKDIR" … <id>
+     /bin/sh -c '. /tmp/agent-entrypoint.env; exec /usr/local/bin/agent-entrypoint.sh "$@"' sh <cmd…>`
+     so `ct-set-agent-uid.sh` maps UID/GID + sudoers, then `gosu` to
+     `AGENT_USER`;
+   - cleans up (single: `docker rm -f`; compose: rm containers/networks by
+     project label) unless `AGENT_DEVCONTAINER_KEEP=1`.
 
-Inside the build, `feature/install.sh` runs as root from the staged feature dir
+Inside the build, `feature/install.sh` runs as root from the feature dir
 and in this order:
 
 1. **base layer** — only when `AGENT_BASE_INSTALLED` is empty (the devcontainer
@@ -56,12 +75,13 @@ and in this order:
   `/usr/local/bin/` in `feature/install.sh`. Currently only
   `ct-set-agent-uid.sh` and `entrypoint-base.sh` are; the rest are build-time.
 - `feature/devcontainer-feature.json`:
-  - `entrypoint` must be `/usr/local/bin/agent-entrypoint.sh` (devcontainer
-    images only record it in the `devcontainer.metadata` label, which is why
-    `dc_agent_setup` passes `--entrypoint` explicitly — don't remove either).
+  - `entrypoint` must be `/usr/local/bin/agent-entrypoint.sh`; the devcontainer
+    CLI applies feature entrypoints automatically (single and compose) and the
+    runner also invokes it explicitly for `docker exec` (as root).
   - `containerEnv.HOME` / `PATH` are applied to every devcontainer build; keep
     them additive and consistent with the harness Dockerfile `ENV` (don't drop
-    `/usr/local/bin`, `~/.bun/bin`, `~/go/bin`).
+    `/usr/local/bin`, `~/.bun/bin`, `~/go/bin`). The runner's overlay sets
+    `HOME=/home/<DOCKER_USERNAME>` so a project `remoteUser` gets the right home.
   - New options need a matching read in `install.sh`
     (`${OPTION_NAME:-default}`); devcontainer passes them uppercased.
 - `install_harness()` (in `<harness>/devcontainer/harness.sh`):
@@ -72,22 +92,32 @@ and in this order:
     devcontainer build call this function (goose keeps `GOOSE_VERSION` here).
 - Addons: the feature installs **all** `mcp-servers/*/install.sh`, and both
   harness Dockerfiles go through the feature — nothing to add per image.
-- `dc_expand` supports only a subset of devcontainer variables: `localEnv`/`env`
-  (with `:default`), `containerEnv`, `localWorkspaceFolder[Basename]`,
+- `dc_expand` (in `base/devcontainer/run.sh`) is now used only for
+  `remoteUser` → `DOCKER_USERNAME`; it supports `localEnv`/`env` (with
+  `:default`), `containerEnv`, `localWorkspaceFolder[Basename]`,
   `containerWorkspaceFolder[Basename]`, `containerUserHomeFolder` (hardcoded
-  `/home/agent`). Unknown vars (e.g. `${secret:...}`) expand to empty — extend
-  `dc_expand` + its comment if a project needs more.
-- JSONC handling is `sed '/^[[:space:]]*\/\//d'` — full-line `//` comments only.
-  Keep that assumption in both `dc_build_image` and `dc_run_args`.
-- Mounts support `source=,target=,type=bind|volume` in any order; `~` maps to
-  host `$HOME` (source) and `/home/agent` (target); relative sources are
-  resolved against `$WORKDIR`. New syntax (e.g. `consistency=`) needs code.
-- `remoteUser` becomes `AGENT_USER`; the entrypoint gosu's to it and falls back
-  to `agent` if the user doesn't exist in the image. `AGENT_UID/GID` fixups in
-  `ct-set-agent-uid.sh` always run first (that's why the container starts as
-  root: `--user root` in `dc_agent_setup`).
-- Host requirements: `jq`, `rsync`, `sha256sum`, and either `devcontainer` or
-  `npx` (`dc_cli` prefers the CLI).
+  `/home/agent`). Unknown vars expand to empty — extend it only if a project's
+  `remoteUser` needs it. All other devcontainer variables/JSONC are handled by
+  the runner via upstream devcontainers/cli.
+- `remoteUser` becomes `AGENT_USER` (fallback `agent`); the container is always
+  started as root (`containerUser: root` in the runner overlay) so
+  `ct-set-agent-uid.sh` can adjust UID/GID + sudoers, then `gosu` drops
+  privileges.
+- The runner does not use the `devcontainer`/`npx` CLI or npm remote deps: it
+  fetches the pinned `devcontainers/cli` source tarball with `curl` + sha256
+  (`DC_CLI_VERSION`/`DC_CLI_SHA256` in `runner/build.sh`). Host requirements:
+  `jq` for the wrapper env export, `node >= 22.12`, plus `curl` and `npm`
+  (registry only) on first use (builds into the cache; see `.../build.log` on
+  failure).
+- Runner source patches (`base/devcontainer/runner/build.mjs`): local Features
+  are allowed to be an absolute path (our cache feature dir), and the built
+  image uses `<image-prefix>/ai-ag-<wrapper>-<name>` (from
+  `DC_AGENT_IMAGE_NAME`, passed by the runner; compose projects set it via
+  `image:` in `agent-compose.yml`). Compose projects get their shared prefix
+  from the top-level `name: ai-ag-<wrapper>-<name>` in `agent-compose.yml`
+  (no hardcoded container/volume/network names). If an upstream bump changes
+  `containerFeaturesConfiguration.ts`, `utils.ts` or `containerFeatures.ts`,
+  the build fails loudly until the patches are updated.
 
 ## Test matrix (run after any feature change)
 
@@ -95,24 +125,13 @@ and in this order:
 # 1. stock image path still works
 ./pi/pi-agent.sh --help
 
-# 2. devcontainer path — minimal project
-mkdir -p /tmp/dc-test/.devcontainer
-cat > /tmp/dc-test/.devcontainer/devcontainer.json <<'JSON'
-{
-  // a full-line comment is legal here
-  "image": "debian:13",
-  "remoteUser": "vscode",
-  "runArgs": ["--cap-add=SYS_PTRACE"],
-  "mounts": ["source=~/.cache/dc-test,target=/cache,type=bind"]
-}
-JSON
-cd /tmp/dc-test && /home/niflo/Documents/Personal/Containers/ai/pi/pi-agent.sh --help
+# 2. devcontainer runner tests (dry-run config + stubbed docker full flow)
+./base/devcontainer/tests/test-runner.sh
 
-# 3. inspect the staged context + image
-ls -a ~/.cache/ai-agent/
-docker image inspect personal/ai-ag-pi-dc-test --format '{{json .Config.Entrypoint}}'
-docker run --rm personal/ai-ag-pi-dc-test id          # AGENT_UID mapped user
-docker run --rm --entrypoint /bin/bash personal/ai-ag-pi-dc-test -lc 'command -v pi'
+# 3. devcontainer path on a real project (compose or Dockerfile)
+./pi/pi-agent.sh --cmd bash -c 'command -v pi && id'
+# dry-run the overlay/mounts/exec without touching docker:
+DC_AGENT_DRY_RUN=1 ./pi/pi-agent.sh --name t --cmd true   # (internal; see tests)
 
 # 4. opt-out and legacy flag
 AGENT_DEVCONTAINER=0 ./pi/pi-agent.sh --help
@@ -123,25 +142,26 @@ make docker_all
 make lint
 ```
 
-Also verify a project whose `.devcontainer` uses `containerEnv`/`localEnv` in
-`runArgs`, and one with no `.devcontainer` at all.
+Also verify a project whose `.devcontainer` uses `containerEnv`/`localEnv`,
+a compose project with sibling services, and one with no `.devcontainer`.
 
 ## Gotchas
 
-- Staged dir name includes a hash of the absolute project path; two checkouts of
-  the same project build separately.
-- The stage is a full rsync of the project — huge `node_modules`/build dirs make
-  every build slow. The devcontainer CLI honors `.dockerignore`, so exclude
-  there rather than changing the rsync.
-- Docker layer cache makes rebuilds cheap; a changed feature file invalidates
-  from that COPY onward, including the addon installs.
-- `--user root` is required (UID fixups) but the final process is `gosu`'d back
-  to `AGENT_USER`; don't "fix" it to `--user agent`.
-- The image tag is derived from the project directory name (`basename`), not the
-  compose project — long names still work but tags are lowercase-sensitive in
-  some Docker versions; keep test dirs lowercase.
-- Devcontainer images don't inherit the base image ENTRYPOINT metadata, so
-  `agent-entrypoint.sh` must exist as a real file **and** be passed explicitly;
-  both halves are load-bearing.
-- If `install.sh` fails mid-way, the error is buried in buildx output — rerun
-  with `V=1` (plain progress) or `DEBUG=1` and grep `[agent feature]`.
+- The feature dir is content-hashed and rebuilt on any change under
+  `base/devcontainer/feature`, `base/scripts`, `<harness>/devcontainer/harness.sh`
+  or `mcp-servers/*/install.sh`; stale caches are not an issue.
+- Feature changes invalidate the Docker layer cache from the feature COPY
+  onward, including addon installs.
+- Container starts as root, final agent process is `gosu`'d to `AGENT_USER`
+  from `docker exec -u root`; don't remove `containerUser: root` in the overlay.
+- Compose projects: `agent-compose.yml` only adds `extra_hosts`/limits/init;
+  `ai-agents-net` is attached after `up` via `docker network connect`, so the
+  container keeps the project's default network for inter-service traffic.
+- `postCreateCommand` etc. are skipped by default (like the old devcontainer
+  path); set `AGENT_DEVCONTAINER_POST_CREATE=1` to run upstream lifecycle hooks.
+- Env-file/agent_env secrets are written to `agent-entrypoint.env` (0600) in
+  the project cache dir and bind-mounted at `/tmp/agent-entrypoint.env`, not
+  passed on the `docker exec` command line.
+- If `install.sh` fails mid-way, the error is buried in buildx output — check
+  `DEBUG=1` and grep `[agent feature]`; runner build failures log to
+  `${XDG_CACHE_HOME:-$HOME/.cache}/ai-agent/devcontainer-runner/build.log`.

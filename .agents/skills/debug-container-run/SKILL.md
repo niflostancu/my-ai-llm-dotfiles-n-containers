@@ -23,7 +23,7 @@ Inspect `NAME`, mounts, `-e AGENT_UID/GID`, `--entrypoint`, and whether
 `$agent_home/.env` is present.
 
 Common wrapper-level causes:
-- project outside `$HOME` → `NAME=unknown` (expected; pass `--name`).
+- project name is the last 3 path components (outside `$HOME` uses the absolute path; `$HOME`/`/` fall back to `NAME=unknown`, pass `--name`).
 - `DOCKER_ENV` points at a missing file → env vars silently absent
   (defaults: `~/.config/<dir>/.env`).
 - `cmd_args` parsed wrong: everything after `--` goes to the command, `--cmd`
@@ -49,27 +49,29 @@ docker run --rm personal/ai-ag-pi bash -lc 'command -v pi cymbal; pi --version'
 docker image inspect personal/ai-ag-pi --format '{{json .Config.Env}}'
 ```
 
-## 3. Devcontainer builds
+## 3. Devcontainer runs
 
 ```bash
 AGENT_DEVCONTAINER=0 ./pi/pi-agent.sh   # bypass: use the stock image
-ls -a ~/.cache/ai-agent/                # staged contexts (per project)
-cat  ~/.cache/ai-agent/<harness>-<dir>-<sha>/.devcontainer/devcontainer.json
-docker image inspect <prefix>/ai-ag-<harness>-<NAME> --format '{{json .Config.Entrypoint}}'
+DC_AGENT_DRY_RUN=1 ./pi/pi-agent.sh     # print overlay/mounts/exec JSON (needs the wrapper env; see tests)
+DEBUG=1 ./pi/pi-agent.sh                # verbose launch + docker exec line
+ls ~/.cache/ai-agent/devcontainer-runner/
+cat ~/.cache/ai-agent/devcontainer-runner/projects/<proj>/devcontainer.json
+cat ~/.cache/ai-agent/devcontainer-runner/projects/<proj>/agent-compose.yml   # compose projects
 ```
 
-Staged dir = the ground truth for what got built (workspace rsync + injected
-feature + merged JSON). Rebuild with the same project path to reuse the layer
-cache; delete the stage dir to force a clean build. Requires `jq`, `rsync`,
-`sha256sum`, and `devcontainer` or `npx` on the host.
+The runner (`base/devcontainer/runner/`) downloads the pinned `devcontainers/cli`
+source tarball (curl + sha256) and bundles it into
+`${XDG_CACHE_HOME:-$HOME/.cache}/ai-agent/devcontainer-runner/runner.cjs`
+(`npm ci` uses registry packages only):
+- build failures: see `.../build.log`; rebuild with `base/devcontainer/runner/build.sh`;
+- overlay project cache: `.../projects/<harness>-<NAME>-<hash>/` (overlay
+  devcontainer.json, agent-compose.yml, agent-entrypoint.env, CLI-generated
+  docker-compose overrides under `docker-compose/`);
+- feature dir: `.../features/<harness>-<hash>/`.
 
-If the build fails inside `dc_build_image`, rerun the devcontainer CLI by hand
-in the stage dir for clearer output:
-
-```bash
-cd ~/.cache/ai-agent/<stage>
-(devcontainer || npx -y @devcontainers/cli) build --workspace-folder . --image-name test-dc
-```
+Upstream command details are logged on stderr (docker compose build/up,
+docker run/exec). On failure, DEBUG=1 also prints the original container error.
 
 ## 4. User / UID / entrypoint problems
 
@@ -84,10 +86,13 @@ docker run --rm personal/ai-ag-pi --root-shell   # wrapper flag, if via agent_ru
   applied at start, then `gosu` drops privileges. A `remoteUser` that doesn't
   exist falls back to `agent` (`DEBUG=1` is forwarded into the container, so
   `ct-set-agent-uid.sh` prints why).
-- `HOME=/home/agent`; mounted config dirs are chowned by `docker_add_volume`
-  (may call `sudo chown`) when under `$HOME`.
+- `HOME=/home/<DOCKER_USERNAME>` (default `/home/agent`); mounted config dirs
+  are chowned by the runner (may call `sudo chown`) when under `$HOME`.
 - Files created as root inside bind mounts mean the UID mapping didn't run —
   check `ct-set-agent-uid.sh` executed (i.e. the entrypoint wasn't overridden).
+- Devcontainer runs: compose containers are additionally attached to
+  `ai-agents-net`; `AGENT_DEVCONTAINER_KEEP=1` keeps the container(s) for
+  inspection, otherwise they are removed in a cleanup trap.
 
 ## 5. MCP / service connectivity
 
