@@ -3,6 +3,11 @@ set -e
 
 . /usr/local/bin/ct-set-agent-uid.sh
 
+# devcontainers/cli runs feature entrypoints as a startup hook without
+# arguments (before its keepalive shell); just do the UID/sudo setup and return.
+if [ $# -eq 0 ]; then
+	exit 0
+fi
 if [ "$1" = "--root-shell" ]; then
 	exec /usr/bin/bash
 fi

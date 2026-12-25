@@ -9,6 +9,7 @@ pi/config-*/settings.json
 # Build artifacts
 build/
 dist/
+node_modules/
 
 # Archives, logs
 *.tar.gz

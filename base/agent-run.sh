@@ -73,6 +73,27 @@ agent_run() {
 
 	if declare -F agent_setup >/dev/null; then agent_setup; fi
 
+	# devcontainer projects delegate to the bundled TS runner, which uses the
+	# devcontainers/cli programmatic API (Dockerfile + docker-compose) and
+	# parses the same flags/env below.
+	if [[ -n "${AGENT_DEVCONTAINER_ACTIVE:-}" ]]; then
+		DC_AGENT_ROOT=$(cd -- "$_agent_run_dir/.." && pwd)
+		export DC_AGENT_ROOT
+		export DC_AGENT_WRAPPER_NAME="$agent_name"
+		export DC_AGENT_IMAGE="$agent_image"
+		export DC_AGENT_DEFAULT_NAME="$NAME"
+		export DC_AGENT_HARNESS="${AGENT_DEVCONTAINER_HARNESS:-}"
+		export DC_AGENT_VARIANT="${AGENT_DEVCONTAINER_VARIANT:-}"
+		export DC_AGENT_CMD_JSON DC_AGENT_VOLUMES_JSON DC_AGENT_ENV_JSON DC_AGENT_USAGE_JSON DC_AGENT_DOCKER_ARGS_JSON
+		DC_AGENT_CMD_JSON=$(jq -cn '$ARGS.positional' --args ${agent_cmd[@]+"${agent_cmd[@]}"})
+		DC_AGENT_VOLUMES_JSON=$(jq -cn '$ARGS.positional' --args ${agent_volumes[@]+"${agent_volumes[@]}"})
+		DC_AGENT_ENV_JSON=$(jq -cn '$ARGS.positional' --args ${agent_env[@]+"${agent_env[@]}"})
+		DC_AGENT_USAGE_JSON=$(jq -cn '$ARGS.positional' --args ${agent_usage[@]+"${agent_usage[@]}"})
+		DC_AGENT_DOCKER_ARGS_JSON=$(jq -cn '$ARGS.positional' --args ${DOCKER_ARGS[@]+"${DOCKER_ARGS[@]}"})
+		export DOCKER_ENV AGENT_NET AGENT_MEMORY AGENT_CPUS AGENT_BRIDGE DEBUG DOCKER_USERNAME
+		exec "$_agent_run_dir/devcontainer/runner/run.sh" "$@"
+	fi
+
 	while [ $# -gt 0 ]; do
 		case "$1" in
 		-h | --help) agent_usage_; exit 0 ;;
